@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -25,9 +26,12 @@ export default function ForgotPasswordPage() {
           captchaToken: captchaToken || undefined,
         }),
       });
-      const json = (await res.json()) as { error?: string; message?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
       if (!res.ok) {
-        setError(json.error || "Unable to send reset link.");
+        setError(json.error || "Unable to send reset request. Please try again.");
         return;
       }
       setMessage(
@@ -41,43 +45,44 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-[#17243A]">Reset Password</h1>
-        <p className="mt-2 text-sm text-[#4B5565]">
-          Enter your registered email to receive a password reset link.
+    <div className="mx-auto max-w-md px-3 py-10 sm:px-6">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+          Reset Password
+        </h1>
+        <p className="mt-2 text-sm text-[var(--muted-soft)]">
+          Enter your portal account email address to request a password reset link.
         </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="forgot-error" variant="error" className="mt-4">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         {message && (
-          <div
-            role="status"
-            className="mt-4 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-sm text-[#0F6E4A]"
-          >
+          <AlertBanner id="forgot-status" variant="success" className="mt-4">
             {message}
-          </div>
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="forgot-email" className="block text-sm font-medium text-[#17243A]">
+            <label
+              htmlFor="forgot-email"
+              className="block text-sm font-medium text-[var(--ink-navy)]"
+            >
               Email
             </label>
             <input
               id="forgot-email"
               type="email"
               required
+              autoComplete="email"
+              aria-describedby={error ? "forgot-error" : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             />
           </div>
 
@@ -86,14 +91,14 @@ export default function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-[#4338CA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
             {loading ? "Sending..." : "Send reset link"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-[#4B5565]">
-          <Link href="/login" className="text-[#4338CA] underline">
+        <p className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-center text-sm text-[var(--muted-soft)]">
+          <Link href="/login" className="text-[var(--indigo)] underline">
             Back to sign in
           </Link>
         </p>

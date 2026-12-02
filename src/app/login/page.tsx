@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 function LoginForm() {
   const router = useRouter();
@@ -34,7 +35,10 @@ function LoginForm() {
           next: nextParam,
         }),
       });
-      const json = (await res.json()) as { error?: string; redirectTo?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        redirectTo?: string;
+      };
       if (!res.ok) {
         setError(json.error || "Invalid email or password");
         return;
@@ -42,32 +46,34 @@ function LoginForm() {
       router.push(json.redirectTo || "/dashboard");
       router.refresh();
     } catch {
-      setError("Network error while signing in.");
+      setError("Network error while signing in. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-[#17243A]">Sign in</h1>
-        <p className="mt-2 text-sm text-[#4B5565]">
-          Sign in with your team leader or organiser credentials.
+    <div className="mx-auto max-w-md px-3 py-10 sm:px-6">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+          Sign in
+        </h1>
+        <p className="mt-2 text-sm text-[var(--muted-soft)]">
+          Sign in with your team leader account or organiser credentials.
         </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="login-error" variant="error" className="mt-4">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-[#17243A]">
+            <label
+              htmlFor="login-email"
+              className="block text-sm font-medium text-[var(--ink-navy)]"
+            >
               Email
             </label>
             <input
@@ -75,14 +81,18 @@ function LoginForm() {
               type="email"
               required
               autoComplete="email"
+              aria-describedby={error ? "login-error" : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             />
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-sm font-medium text-[#17243A]">
+            <label
+              htmlFor="login-password"
+              className="block text-sm font-medium text-[var(--ink-navy)]"
+            >
               Password
             </label>
             <input
@@ -90,9 +100,10 @@ function LoginForm() {
               type="password"
               required
               autoComplete="current-password"
+              aria-describedby={error ? "login-error" : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             />
           </div>
 
@@ -101,25 +112,25 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-[#4338CA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <div className="mt-6 flex flex-wrap justify-between gap-2 text-sm text-[#4B5565]">
-          <Link href="/forgot-password" className="text-[#4338CA] underline">
+        <div className="mt-6 flex flex-wrap justify-between gap-2 text-sm text-[var(--muted-soft)]">
+          <Link href="/forgot-password" className="text-[var(--indigo)] underline">
             Forgot password?
           </Link>
-          <Link href="/verify-email" className="text-[#4338CA] underline">
+          <Link href="/verify-email" className="text-[var(--indigo)] underline">
             Resend verification
           </Link>
         </div>
 
-        <p className="mt-4 text-center text-sm text-[#4B5565]">
+        <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-center text-sm text-[var(--muted-soft)]">
           New team leader?{" "}
-          <Link href="/register" className="font-semibold text-[#4338CA] underline">
-            Create account
+          <Link href="/register" className="font-semibold text-[var(--indigo)] underline">
+            Create leader account
           </Link>
         </p>
       </div>
@@ -129,7 +140,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-md px-4 py-12 text-sm text-[#4B5565]">Loading sign-in form...</div>}>
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-3 py-10 text-sm text-[var(--muted-soft)] sm:px-6">
+          Loading sign-in form...
+        </div>
+      }
+    >
       <LoginForm />
     </Suspense>
   );

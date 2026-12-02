@@ -69,5 +69,9 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
     return null;
   }
 
-  return <div ref={containerRef} className="my-2" />;
+  return (
+    <div className="my-2 max-w-full overflow-x-auto">
+      <div ref={containerRef} />
+    </div>
+  );
 }

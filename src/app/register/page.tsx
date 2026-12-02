@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -38,9 +39,12 @@ export default function RegisterPage() {
           captchaToken: captchaToken || undefined,
         }),
       });
-      const json = (await res.json()) as { error?: string; message?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
       if (!res.ok) {
-        setError(json.error || "Unable to register.");
+        setError(json.error || "Unable to complete registration. Please check your details and try again.");
         return;
       }
       setSuccessMsg(
@@ -48,53 +52,59 @@ export default function RegisterPage() {
           "Check your inbox for the verification link before registering your team."
       );
     } catch {
-      setError("Network error while registering. Please try again.");
+      setError("Network error while creating your account. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-[#17243A]">Leader Registration</h1>
-        <p className="mt-2 text-sm text-[#4B5565]">
-          Only the team leader creates a portal account. Teammates are added on your
-          dashboard after you verify your email.
+    <div className="mx-auto max-w-md px-3 py-10 sm:px-6">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+          Leader Registration
+        </h1>
+        <p className="mt-2 text-sm text-[var(--muted-soft)]">
+          Only the team leader creates a portal account. Add your 2–4 member roster on
+          the dashboard after verifying your email.
         </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="register-error" variant="error" className="mt-4">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         {successMsg ? (
-          <div
-            role="status"
-            className="mt-6 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-sm text-[#0F6E4A]"
+          <AlertBanner
+            id="register-success"
+            variant="success"
+            title="Verification required"
+            className="mt-6"
           >
-            <p className="font-semibold">Verification required</p>
-            <p className="mt-1">{successMsg}</p>
-            <div className="mt-4 flex gap-3">
+            <p>{successMsg}</p>
+            <div className="mt-3 flex flex-wrap gap-4">
               <Link
                 href="/verify-email"
-                className="font-semibold text-[#4338CA] underline"
+                className="font-semibold text-[var(--indigo)] underline"
               >
                 Resend verification email
               </Link>
-              <Link href="/login" className="font-semibold text-[#17243A] underline">
+              <Link
+                href="/login"
+                className="font-semibold text-[var(--ink-navy)] underline"
+              >
                 Go to sign in
               </Link>
             </div>
-          </div>
+          </AlertBanner>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="reg-email" className="block text-sm font-medium text-[#17243A]">
+              <label
+                htmlFor="reg-email"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
                 Leader Email
               </label>
               <input
@@ -102,15 +112,19 @@ export default function RegisterPage() {
                 type="email"
                 required
                 autoComplete="email"
+                aria-describedby={error ? "register-error" : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+                className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
               />
             </div>
 
             <div>
-              <label htmlFor="reg-password" className="block text-sm font-medium text-[#17243A]">
-                Password (minimum 10 characters)
+              <label
+                htmlFor="reg-password"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
+                Password
               </label>
               <input
                 id="reg-password"
@@ -118,14 +132,21 @@ export default function RegisterPage() {
                 required
                 minLength={10}
                 autoComplete="new-password"
+                aria-describedby={error ? "reg-password-hint register-error" : "reg-password-hint"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+                className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
               />
+              <p id="reg-password-hint" className="mt-1 text-xs text-[var(--muted-soft)]">
+                Use at least 10 characters.
+              </p>
             </div>
 
             <div>
-              <label htmlFor="reg-confirm" className="block text-sm font-medium text-[#17243A]">
+              <label
+                htmlFor="reg-confirm"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
                 Confirm Password
               </label>
               <input
@@ -134,21 +155,22 @@ export default function RegisterPage() {
                 required
                 minLength={10}
                 autoComplete="new-password"
+                aria-describedby={error ? "register-error" : undefined}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+                className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
               />
             </div>
 
             <TurnstileWidget onToken={setCaptchaToken} />
 
-            <p className="text-xs text-[#4B5565]">
+            <p className="text-xs leading-relaxed text-[var(--muted-soft)]">
               By creating an account, you confirm you are 18+ and agree to our{" "}
-              <Link href="/privacy" className="text-[#4338CA] underline">
+              <Link href="/privacy" className="text-[var(--indigo)] underline">
                 Privacy Notice
               </Link>{" "}
               and{" "}
-              <Link href="/terms" className="text-[#4338CA] underline">
+              <Link href="/terms" className="text-[var(--indigo)] underline">
                 Terms
               </Link>
               .
@@ -157,16 +179,16 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-[#4338CA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+              className="w-full rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
             >
               {loading ? "Creating account..." : "Create leader account"}
             </button>
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-[#4B5565]">
+        <p className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-center text-sm text-[var(--muted-soft)]">
           Already registered?{" "}
-          <Link href="/login" className="font-semibold text-[#4338CA] underline">
+          <Link href="/login" className="font-semibold text-[var(--indigo)] underline">
             Sign in
           </Link>
         </p>

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -46,45 +47,55 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-[#17243A]">Choose New Password</h1>
+    <div className="mx-auto max-w-md px-3 py-10 sm:px-6">
+      <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+          Choose New Password
+        </h1>
+        <p className="mt-2 text-sm text-[var(--muted-soft)]">
+          Set a new password for your hackathon portal account.
+        </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="reset-error" variant="error" className="mt-4">
             {error}
-          </div>
+          </AlertBanner>
         )}
 
         {done ? (
-          <div
-            role="status"
-            className="mt-4 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-sm text-[#0F6E4A]"
-          >
-            Password updated. Redirecting...
-          </div>
+          <AlertBanner id="reset-success" variant="success" className="mt-4">
+            Password updated. Redirecting to your dashboard...
+          </AlertBanner>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="new-pw" className="block text-sm font-medium text-[#17243A]">
-                New Password (minimum 10 characters)
+              <label
+                htmlFor="new-pw"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
+                New Password
               </label>
               <input
                 id="new-pw"
                 type="password"
                 required
                 minLength={10}
+                autoComplete="new-password"
+                aria-describedby={error ? "new-pw-hint reset-error" : "new-pw-hint"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+                className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
               />
+              <p id="new-pw-hint" className="mt-1 text-xs text-[var(--muted-soft)]">
+                Minimum 10 characters.
+              </p>
             </div>
 
             <div>
-              <label htmlFor="confirm-pw" className="block text-sm font-medium text-[#17243A]">
+              <label
+                htmlFor="confirm-pw"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
                 Confirm Password
               </label>
               <input
@@ -92,16 +103,18 @@ export default function ResetPasswordPage() {
                 type="password"
                 required
                 minLength={10}
+                autoComplete="new-password"
+                aria-describedby={error ? "reset-error" : undefined}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm text-[#17243A]"
+                className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-[#4338CA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+              className="w-full rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
             >
               {loading ? "Saving..." : "Update password"}
             </button>

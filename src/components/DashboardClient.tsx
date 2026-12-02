@@ -3,8 +3,18 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Plus, Trash2, UploadCloud } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  Download,
+  Lock,
+  Plus,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import { StatusBadge, type PortalStatus } from "@/components/StatusBadge";
+import { AlertBanner } from "@/components/ui/AlertBanner";
+import { downloadSubmissionVersion } from "@/lib/client/download";
 import { formatBytes, formatIst } from "@/lib/time";
 
 interface MemberRow {
@@ -180,7 +190,7 @@ export function DashboardClient(props: DashboardClientProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setTeamError(json.error || "Unable to save team details.");
         return;
@@ -211,7 +221,7 @@ export function DashboardClient(props: DashboardClientProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ps_id: selectedPsId }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setPsError(json.error || "Unable to lock problem statement.");
         return;
@@ -348,15 +358,9 @@ export function DashboardClient(props: DashboardClientProps) {
   async function handleDownload(versionId: string) {
     setDownloadingId(versionId);
     try {
-      const res = await fetch(
-        `/api/submissions/download?versionId=${encodeURIComponent(versionId)}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json()) as { url?: string; error?: string };
-      if (res.ok && json.url) {
-        window.open(json.url, "_blank", "noopener,noreferrer");
-      } else {
-        setUploadError(json.error || "Unable to download file.");
+      const result = await downloadSubmissionVersion(versionId);
+      if (!result.ok) {
+        setUploadError(result.error);
       }
     } finally {
       setDownloadingId(null);
@@ -366,55 +370,65 @@ export function DashboardClient(props: DashboardClientProps) {
   const currentPs = publishedStatements.find(
     (p) => p.id === team?.selected_ps_id
   );
+  const uploadBusy =
+    uploadPhase === "intent" ||
+    uploadPhase === "uploading" ||
+    uploadPhase === "confirming";
+  const progressValue = uploadPhase === "confirming" ? 100 : uploadProgress;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-[#17243A] sm:text-3xl">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)] sm:text-3xl">
             Team Dashboard
           </h1>
-          <p className="mt-1 text-sm text-[#4B5565]">
-            Signed in as <span className="font-semibold text-[#17243A]">{userEmail}</span>
+          <p className="mt-1 truncate text-sm text-[var(--muted-soft)]">
+            Signed in as{" "}
+            <span className="font-mono font-semibold text-[var(--ink-navy)]">
+              {userEmail}
+            </span>
           </p>
         </div>
         <StatusBadge status={portalStatus} />
       </div>
 
       {!emailVerified && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#F3D08A] bg-[#FEF7E6] p-5 text-sm text-[#8A5A0B]"
-        >
-          <p className="font-bold">Verify your email to continue</p>
-          <p className="mt-1">
-            You must confirm your email address before creating a team or uploading a deck.
+        <AlertBanner variant="warning" title="Verify your email to continue">
+          <p>
+            You must confirm your email address before registering a team or uploading
+            a deck.
           </p>
           <Link
             href="/verify-email"
-            className="mt-3 inline-block font-semibold text-[#4338CA] underline"
+            className="mt-2 inline-block font-semibold text-[var(--indigo)] underline"
           >
             Go to email verification →
           </Link>
-        </div>
+        </AlertBanner>
       )}
 
       {/* Section 1: Team Registration & Roster */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-[#17243A]">
+      <section className="rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
               1. Team Registration & Roster
             </h2>
-            <p className="text-xs text-[#4B5565]">
-              Registration closes {formatIst(registrationClosesAt)} · 2–4 members · 1 leader · 1 girl member
+            <p id="team-rules-hint" className="mt-1 text-xs text-[var(--muted-soft)]">
+              Closes{" "}
+              <span className="font-mono text-[var(--ink-navy)]">
+                {formatIst(registrationClosesAt)}
+              </span>{" "}
+              (Asia/Kolkata) · 2–4 members · 1 leader · 1 girl member
             </p>
           </div>
           {team && !submission && registrationOpen && !editingRoster && (
             <button
               type="button"
               onClick={() => setEditingRoster(true)}
-              className="rounded-md border border-[#CBD5E1] px-3 py-1.5 text-xs font-semibold text-[#17243A] hover:bg-[#F6F8FB]"
+              aria-label={`Edit team roster for ${team.team_name}`}
+              className="rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
             >
               Edit Roster
             </button>
@@ -422,51 +436,59 @@ export function DashboardClient(props: DashboardClientProps) {
         </div>
 
         {teamError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="team-error" variant="error" className="mt-4">
             {teamError}
-          </div>
+          </AlertBanner>
         )}
         {teamSuccess && (
-          <div
-            role="status"
-            className="mt-4 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-sm text-[#0F6E4A]"
-          >
+          <AlertBanner id="team-success" variant="success" className="mt-4">
             {teamSuccess}
-          </div>
+          </AlertBanner>
         )}
 
         {!editingRoster && team ? (
-          <div className="mt-5 space-y-3">
-            <div className="rounded-lg bg-[#F6F8FB] p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5565]">
+          <div className="mt-5 space-y-4">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
                 Team Name
               </p>
-              <p className="mt-1 text-base font-bold text-[#17243A]">
+              <p className="font-display mt-1 text-base font-bold text-[var(--ink-navy)]">
                 {team.team_name}
               </p>
             </div>
-            <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
+
+            <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F6F8FB] text-xs font-semibold text-[#4B5565]">
+                <caption className="sr-only">Registered team members</caption>
+                <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
                   <tr>
-                    <th className="px-4 py-2.5">Name</th>
-                    <th className="px-4 py-2.5">Email</th>
-                    <th className="px-4 py-2.5">Role</th>
-                    <th className="px-4 py-2.5">Affiliation</th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Name
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Email
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Role
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Affiliation
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {initialMembers.map((m, idx) => (
                     <tr key={idx}>
-                      <td className="px-4 py-2.5 font-medium">{m.full_name}</td>
-                      <td className="px-4 py-2.5 text-[#4B5565]">{m.email}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 font-medium text-[var(--ink-navy)]">
+                        {m.full_name}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
+                        {m.email}
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--ink-navy)]">
                         {m.is_leader ? "Team Leader" : "Member"}
                       </td>
-                      <td className="px-4 py-2.5 text-[#4B5565]">
+                      <td className="px-4 py-2.5 text-[var(--muted-soft)]">
                         {m.affiliation || "—"}
                       </td>
                     </tr>
@@ -475,8 +497,11 @@ export function DashboardClient(props: DashboardClientProps) {
               </table>
             </div>
             {submission && (
-              <p className="text-xs text-[#4B5565]">
-                Roster is locked because your first submission has been confirmed.
+              <p className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-soft)]">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Roster is locked because your first submission has been confirmed.
+                </span>
               </p>
             )}
           </div>
@@ -486,7 +511,7 @@ export function DashboardClient(props: DashboardClientProps) {
               <div>
                 <label
                   htmlFor="team-name"
-                  className="block text-sm font-medium text-[#17243A]"
+                  className="block text-sm font-medium text-[var(--ink-navy)]"
                 >
                   Team Name
                 </label>
@@ -497,16 +522,19 @@ export function DashboardClient(props: DashboardClientProps) {
                   minLength={2}
                   maxLength={60}
                   disabled={!emailVerified || !registrationOpen}
+                  aria-describedby={
+                    teamError ? "team-rules-hint team-error" : "team-rules-hint"
+                  }
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  className="mt-1 block w-full max-w-md rounded-md border border-[#CBD5E1] px-3 py-2 text-sm disabled:bg-[#F6F8FB]"
+                  className="mt-1 block w-full max-w-md rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)] disabled:bg-[var(--bg-soft)]"
                 />
               </div>
             )}
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-[#17243A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[var(--ink-navy)]">
                   Team Members (2 to 4)
                 </p>
                 {roster.length < 4 && (
@@ -514,128 +542,163 @@ export function DashboardClient(props: DashboardClientProps) {
                     type="button"
                     onClick={addMember}
                     disabled={!emailVerified || !registrationOpen}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] px-3 py-1 text-xs font-semibold text-[#17243A] hover:bg-[#F6F8FB] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    Add Member
+                    <span>Add Member</span>
                   </button>
                 )}
               </div>
 
-              {roster.map((member, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F6F8FB] p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-[#4338CA]">
-                      {idx === 0 ? "Member 1 (Team Leader)" : `Member ${idx + 1}`}
-                    </span>
-                    {idx > 0 && roster.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => removeMember(idx)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#B42318] hover:underline"
+              {roster.map((member, idx) => {
+                const nameId = `member-${idx}-name`;
+                const emailId = `member-${idx}-email`;
+                const affiliationId = `member-${idx}-affiliation`;
+                const girlId = `member-${idx}-girl`;
+                const removeTarget = member.full_name.trim()
+                  ? `member ${idx + 1}: ${member.full_name.trim()}`
+                  : `member ${idx + 1}`;
+
+                return (
+                  <fieldset
+                    key={idx}
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <legend className="text-xs font-bold uppercase tracking-wide text-[var(--indigo)]">
+                        {idx === 0 ? "Member 1 (Team Leader)" : `Member ${idx + 1}`}
+                      </legend>
+                      {idx > 0 && roster.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => removeMember(idx)}
+                          aria-label={`Remove ${removeTarget}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--danger)] hover:underline"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label
+                          htmlFor={nameId}
+                          className="block text-xs font-medium text-[var(--ink-navy)]"
+                        >
+                          Full Name
+                        </label>
+                        <input
+                          id={nameId}
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={100}
+                          aria-describedby={teamError ? "team-error" : undefined}
+                          value={member.full_name}
+                          onChange={(e) => {
+                            const next = [...roster];
+                            next[idx] = { ...next[idx], full_name: e.target.value };
+                            setRoster(next);
+                          }}
+                          className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-sm text-[var(--ink-navy)]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={emailId}
+                          className="block text-xs font-medium text-[var(--ink-navy)]"
+                        >
+                          Email
+                        </label>
+                        <input
+                          id={emailId}
+                          type="email"
+                          required
+                          disabled={idx === 0}
+                          aria-describedby={teamError ? "team-error" : undefined}
+                          value={idx === 0 ? userEmail : member.email}
+                          onChange={(e) => {
+                            const next = [...roster];
+                            next[idx] = { ...next[idx], email: e.target.value };
+                            setRoster(next);
+                          }}
+                          className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-sm text-[var(--ink-navy)] disabled:bg-[var(--border-subtle)]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={affiliationId}
+                          className="block text-xs font-medium text-[var(--ink-navy)]"
+                        >
+                          Affiliation (optional)
+                        </label>
+                        <input
+                          id={affiliationId}
+                          type="text"
+                          maxLength={100}
+                          value={member.affiliation}
+                          onChange={(e) => {
+                            const next = [...roster];
+                            next[idx] = {
+                              ...next[idx],
+                              affiliation: e.target.value,
+                            };
+                            setRoster(next);
+                          }}
+                          className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-sm text-[var(--ink-navy)]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      <input
+                        id={girlId}
+                        type="radio"
+                        name="girl-member-declaration"
+                        checked={girlIndex === idx}
+                        onChange={() => setGirlIndex(idx)}
+                        className="h-4 w-4 accent-[var(--indigo)]"
+                      />
+                      <label
+                        htmlFor={girlId}
+                        className="text-xs font-medium text-[var(--ink-navy)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className="block text-xs font-medium text-[#17243A]">
-                        Full Name
+                        This member declares as a girl (private eligibility flag)
                       </label>
-                      <input
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={100}
-                        value={member.full_name}
-                        onChange={(e) => {
-                          const next = [...roster];
-                          next[idx] = { ...next[idx], full_name: e.target.value };
-                          setRoster(next);
-                        }}
-                        className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm"
-                      />
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-[#17243A]">
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        disabled={idx === 0}
-                        value={idx === 0 ? userEmail : member.email}
-                        onChange={(e) => {
-                          const next = [...roster];
-                          next[idx] = { ...next[idx], email: e.target.value };
-                          setRoster(next);
-                        }}
-                        className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm disabled:bg-[#E2E8F0]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-[#17243A]">
-                        Affiliation (optional)
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={member.affiliation}
-                        onChange={(e) => {
-                          const next = [...roster];
-                          next[idx] = { ...next[idx], affiliation: e.target.value };
-                          setRoster(next);
-                        }}
-                        className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <label className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-[#17243A]">
-                    <input
-                      type="radio"
-                      name="girl-member-declaration"
-                      checked={girlIndex === idx}
-                      onChange={() => setGirlIndex(idx)}
-                      className="h-4 w-4 text-[#4338CA]"
-                    />
-                    <span>This member declares as a girl (private eligibility flag)</span>
-                  </label>
-                </div>
-              ))}
+                  </fieldset>
+                );
+              })}
             </div>
 
-            <label className="flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F6F8FB] p-3 text-xs text-[#17243A]">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-3 text-xs text-[var(--ink-navy)]">
               <input
+                id="consent-confirmed"
                 type="checkbox"
                 checked={consentChecked}
                 onChange={(e) => setConsentChecked(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--indigo)]"
               />
-              <span>
-                I confirm each listed member has agreed to share these details
-                with the organisers, and each eligibility declaration was made by
-                that member. See our{" "}
-                <Link href="/privacy" className="text-[#4338CA] underline">
+              <label htmlFor="consent-confirmed" className="leading-relaxed">
+                I confirm each listed member has agreed to share these details with
+                the organisers, and each eligibility declaration was made by that
+                member. See our{" "}
+                <Link href="/privacy" className="text-[var(--indigo)] underline">
                   Privacy Notice
                 </Link>
                 .
-              </span>
-            </label>
+              </label>
+            </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button
                 type="submit"
                 disabled={teamBusy || !emailVerified || !registrationOpen}
-                className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+                className="rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
               >
                 {teamBusy
                   ? "Saving..."
@@ -647,7 +710,7 @@ export function DashboardClient(props: DashboardClientProps) {
                 <button
                   type="button"
                   onClick={() => setEditingRoster(false)}
-                  className="rounded-md border border-[#CBD5E1] px-4 py-2 text-sm font-semibold text-[#17243A]"
+                  className="rounded-md border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
                 >
                   Cancel
                 </button>
@@ -658,21 +721,22 @@ export function DashboardClient(props: DashboardClientProps) {
       </section>
 
       {/* Section 2: Problem Statement Selection */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-        <h2 className="text-lg font-bold text-[#17243A]">
+      <section className="rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6">
+        <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
           2. Problem Statement Selection
         </h2>
 
         {!team ? (
-          <p className="mt-2 text-sm text-[#4B5565]">
+          <p className="mt-2 text-sm text-[var(--muted-soft)]">
             Register your team above before selecting a problem statement.
           </p>
         ) : team.selected_ps_id ? (
           <div className="mt-4 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF] p-4">
-            <p className="text-xs font-semibold uppercase text-[#4338CA]">
-              Locked Problem Statement
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--indigo)]">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Locked Problem Statement</span>
             </p>
-            <p className="mt-1 text-base font-bold text-[#17243A]">
+            <p className="font-display mt-1 text-base font-bold text-[var(--ink-navy)]">
               {currentPs
                 ? `PS-${currentPs.ps_number}: ${currentPs.title} (${currentPs.domain_name})`
                 : "Selected problem statement"}
@@ -680,7 +744,7 @@ export function DashboardClient(props: DashboardClientProps) {
             {currentPs && (
               <Link
                 href={`/problem-statements/${encodeURIComponent(currentPs.slug)}`}
-                className="mt-2 inline-block text-xs font-semibold text-[#4338CA] underline"
+                className="mt-2 inline-block text-xs font-semibold text-[var(--indigo)] underline"
               >
                 Read problem statement brief →
               </Link>
@@ -688,35 +752,42 @@ export function DashboardClient(props: DashboardClientProps) {
           </div>
         ) : (
           <form onSubmit={handleSelectPs} className="mt-4 space-y-4">
-            <p className="text-sm text-[#4B5565]">
-              Choose one published problem statement. Selection is final once
-              confirmed.
+            <p id="ps-selection-hint" className="text-sm text-[var(--muted-soft)]">
+              Choose one published problem statement. Selection is final once confirmed.
             </p>
             {psError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-              >
+              <AlertBanner id="ps-error" variant="error">
                 {psError}
-              </div>
+              </AlertBanner>
             )}
-            <select
-              aria-label="Select a problem statement"
-              value={selectedPsId}
-              onChange={(e) => setSelectedPsId(e.target.value)}
-              className="block w-full max-w-xl rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#17243A]"
-            >
-              <option value="">-- Choose a problem statement --</option>
-              {publishedStatements.map((ps) => (
-                <option key={ps.id} value={ps.id}>
-                  [{ps.domain_name}] PS-{ps.ps_number}: {ps.title}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label
+                htmlFor="ps-select"
+                className="block text-sm font-medium text-[var(--ink-navy)]"
+              >
+                Problem Statement
+              </label>
+              <select
+                id="ps-select"
+                value={selectedPsId}
+                onChange={(e) => setSelectedPsId(e.target.value)}
+                aria-describedby={
+                  psError ? "ps-selection-hint ps-error" : "ps-selection-hint"
+                }
+                className="mt-1 block w-full max-w-xl rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
+              >
+                <option value="">-- Choose a problem statement --</option>
+                {publishedStatements.map((ps) => (
+                  <option key={ps.id} value={ps.id}>
+                    [{ps.domain_name}] PS-{ps.ps_number}: {ps.title}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="submit"
               disabled={psBusy || !selectedPsId}
-              className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+              className="rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
             >
               {psBusy ? "Confirming..." : "Confirm Problem Statement"}
             </button>
@@ -725,116 +796,140 @@ export function DashboardClient(props: DashboardClientProps) {
       </section>
 
       {/* Section 3: Deck Upload & Version History */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-[#17243A]">
+      <section className="rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
               3. Presentation Deck Submission
             </h2>
-            <p className="text-xs text-[#4B5565]">
-              Deadline: {formatIst(submissionClosesAt)} · Allowed: .pptx or .pdf up to{" "}
-              {formatBytes(maxFileBytes)}
+            <p id="deck-file-rules" className="mt-1 text-xs text-[var(--muted-soft)]">
+              Deadline:{" "}
+              <span className="font-mono text-[var(--ink-navy)]">
+                {formatIst(submissionClosesAt)}
+              </span>{" "}
+              (Asia/Kolkata) · Allowed:{" "}
+              <span className="font-mono">.pptx</span> or{" "}
+              <span className="font-mono">.pdf</span> up to{" "}
+              <span className="font-mono">{formatBytes(maxFileBytes)}</span>
             </p>
           </div>
           {hasOverride && (
-            <span className="rounded-full bg-[#FEF7E6] px-3 py-1 text-xs font-semibold text-[#8A5A0B]">
-              Organiser Override Active
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F3D08A] bg-[#FEF7E6] px-3 py-1 text-xs font-semibold text-[var(--warning)]">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Organiser Override Active</span>
             </span>
           )}
         </div>
 
         {confirmedCard && (
-          <div className="mt-4 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-sm text-[#0F6E4A]">
-            <p className="font-bold">Submission Confirmed (File Received)</p>
-            <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-4">
-              <div>
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-sm text-[var(--success)]"
+          >
+            <p className="inline-flex items-center gap-1.5 font-bold">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Submission Confirmed (File Received)</span>
+            </p>
+            <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div className="min-w-0">
                 <dt className="font-semibold">Confirmation Code</dt>
-                <dd className="font-mono">{confirmedCard.confirmation_code}</dd>
+                <dd className="mt-0.5 font-mono break-all">
+                  {confirmedCard.confirmation_code}
+                </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="font-semibold">Version</dt>
-                <dd>v{confirmedCard.version_number}</dd>
+                <dd className="mt-0.5 font-mono">v{confirmedCard.version_number}</dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="font-semibold">Filename</dt>
-                <dd className="truncate">{confirmedCard.original_filename}</dd>
+                <dd className="mt-0.5 truncate" title={confirmedCard.original_filename}>
+                  {confirmedCard.original_filename}
+                </dd>
               </div>
-              <div>
-                <dt className="font-semibold">Committed At</dt>
-                <dd>{formatIst(confirmedCard.submitted_at)}</dd>
+              <div className="min-w-0">
+                <dt className="font-semibold">Committed At (IST)</dt>
+                <dd className="mt-0.5 font-mono">
+                  {formatIst(confirmedCard.submitted_at)}
+                </dd>
               </div>
             </dl>
           </div>
         )}
 
         {uploadError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]"
-          >
+          <AlertBanner id="upload-error" variant="error" className="mt-4">
             {uploadError}
-          </div>
+          </AlertBanner>
         )}
 
         <form onSubmit={handleUpload} className="mt-5 space-y-4">
-          <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F6F8FB] p-5">
+          <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--indigo)]">
             <label
               htmlFor="deck-file"
               className="flex cursor-pointer flex-col items-center gap-2 text-center"
             >
-              <UploadCloud className="h-7 w-7 text-[#4338CA]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[#17243A]">
+              <UploadCloud
+                className="h-7 w-7 text-[var(--indigo)]"
+                aria-hidden="true"
+              />
+              <span className="max-w-full break-all text-sm font-semibold text-[var(--ink-navy)]">
                 {selectedFile
                   ? `${selectedFile.name} (${formatBytes(selectedFile.size)})`
                   : "Select a .pptx or .pdf file to upload"}
               </span>
-              <span className="text-xs text-[#4B5565]">
+              <span className="text-xs text-[var(--muted-soft)]">
                 Files are structurally verified on the server before confirmation.
               </span>
               <input
                 id="deck-file"
                 type="file"
                 accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                disabled={!canUpload || (uploadPhase !== "idle" && uploadPhase !== "done" && uploadPhase !== "error")}
+                disabled={!canUpload || uploadBusy}
+                aria-describedby={
+                  uploadError ? "deck-file-rules upload-error" : "deck-file-rules"
+                }
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 className="sr-only"
               />
             </label>
           </div>
 
-          {(uploadPhase === "uploading" || uploadPhase === "confirming" || uploadPhase === "intent") && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs font-medium text-[#4B5565]">
-                <span>
+          {uploadBusy && (
+            <div className="space-y-1.5">
+              <div className="flex justify-between gap-2 text-xs font-medium text-[var(--muted-soft)]">
+                <span aria-live="polite">
                   {uploadPhase === "intent" && "Preparing secure upload..."}
                   {uploadPhase === "uploading" && `Uploading... ${uploadProgress}%`}
-                  {uploadPhase === "confirming" && "Validating file and committing version..."}
+                  {uploadPhase === "confirming" &&
+                    "Validating file and committing version..."}
                 </span>
-                <span>{uploadProgress}%</span>
+                <span className="font-mono">{progressValue}%</span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-                <div
-                  className="h-full bg-[#4338CA] transition-all"
-                  style={{ width: `${uploadPhase === "confirming" ? 100 : uploadProgress}%` }}
-                />
-              </div>
+              <progress
+                className="portal-progress"
+                value={progressValue}
+                max={100}
+                aria-label="Deck upload progress"
+              />
             </div>
           )}
 
           <button
             type="submit"
-            disabled={
-              !canUpload ||
-              !selectedFile ||
-              (uploadPhase !== "idle" && uploadPhase !== "done" && uploadPhase !== "error")
-            }
-            className="rounded-md bg-[#4338CA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+            disabled={!canUpload || !selectedFile || uploadBusy}
+            className="rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
-            {uploadPhase === "error" ? "Retry Upload" : submission ? "Upload Replacement Version" : "Upload Submission"}
+            {uploadPhase === "error"
+              ? "Retry Upload"
+              : submission
+                ? "Upload Replacement Version"
+                : "Upload Submission"}
           </button>
 
           {!canUpload && (
-            <p className="text-xs text-[#4B5565]">
+            <p className="text-xs text-[var(--muted-soft)]">
               {!team
                 ? "Register your team first."
                 : !team.selected_ps_id
@@ -848,34 +943,58 @@ export function DashboardClient(props: DashboardClientProps) {
 
         {versions.length > 0 && (
           <div className="mt-6">
-            <h3 className="text-sm font-bold text-[#17243A]">Version History</h3>
-            <div className="mt-2 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+            <h3 className="font-display text-sm font-bold text-[var(--ink-navy)]">
+              Version History
+            </h3>
+            <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F6F8FB] text-xs font-semibold text-[#4B5565]">
+                <caption className="sr-only">Uploaded deck versions</caption>
+                <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
                   <tr>
-                    <th className="px-4 py-2">Version</th>
-                    <th className="px-4 py-2">Filename</th>
-                    <th className="px-4 py-2">Size</th>
-                    <th className="px-4 py-2">Uploaded At</th>
-                    <th className="px-4 py-2 text-right">Download</th>
+                    <th scope="col" className="px-4 py-2">
+                      Version
+                    </th>
+                    <th scope="col" className="px-4 py-2">
+                      Filename
+                    </th>
+                    <th scope="col" className="px-4 py-2">
+                      Size
+                    </th>
+                    <th scope="col" className="px-4 py-2">
+                      Uploaded At
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-right">
+                      Download
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {versions.map((v) => (
                     <tr key={v.version_id}>
                       <td className="px-4 py-2 font-mono">v{v.version_number}</td>
-                      <td className="px-4 py-2">{v.original_filename}</td>
-                      <td className="px-4 py-2 text-[#4B5565]">{formatBytes(v.size_bytes)}</td>
-                      <td className="px-4 py-2 text-[#4B5565]">{formatIst(v.uploaded_at)}</td>
+                      <td className="max-w-xs break-words px-4 py-2">
+                        {v.original_filename}
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs text-[var(--muted-soft)]">
+                        {formatBytes(v.size_bytes)}
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs text-[var(--muted-soft)]">
+                        {formatIst(v.uploaded_at)}
+                      </td>
                       <td className="px-4 py-2 text-right">
                         <button
                           type="button"
                           onClick={() => handleDownload(v.version_id)}
                           disabled={downloadingId === v.version_id}
-                          className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2.5 py-1 text-xs font-semibold text-[#4338CA] hover:bg-[#F6F8FB] disabled:opacity-50"
+                          aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
                         >
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          {downloadingId === v.version_id ? "Preparing..." : "Download"}
+                          <span>
+                            {downloadingId === v.version_id
+                              ? "Preparing..."
+                              : "Download"}
+                          </span>
                         </button>
                       </td>
                     </tr>
