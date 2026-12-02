@@ -208,56 +208,68 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Challenge domains list</caption>
-          <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
-            <tr>
-              <th scope="col" className="px-4 py-3">
-                Order
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Name
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Slug
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Status
-              </th>
-              <th scope="col" className="px-4 py-3 text-right">
-                Edit
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
-            {domains.map((d) => (
-              <tr key={d.id}>
-                <td className="px-4 py-3 font-mono text-xs">{d.display_order}</td>
-                <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
-                  {d.name}
-                </td>
-                <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
-                  {d.slug}
-                </td>
-                <td className="px-4 py-3 text-xs font-semibold uppercase text-[var(--ink-navy)]">
-                  {d.status}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(d)}
-                    aria-label={`Edit domain: ${d.name}`}
-                    className="font-semibold text-[var(--indigo)] hover:underline"
-                  >
-                    Edit
-                  </button>
-                </td>
+      {domains.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-8 text-center">
+          <p className="text-sm font-semibold text-[var(--ink-navy)]">
+            No challenge domains yet.
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Create your first domain using the form above so problem statements can be
+            assigned to it.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Challenge domains list</caption>
+            <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
+              <tr>
+                <th scope="col" className="px-4 py-3">
+                  Order
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Name
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Slug
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Edit
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {domains.map((d) => (
+                <tr key={d.id}>
+                  <td className="px-4 py-3 font-mono text-xs">{d.display_order}</td>
+                  <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
+                    {d.name}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
+                    {d.slug}
+                  </td>
+                  <td className="px-4 py-3 text-xs font-semibold uppercase text-[var(--ink-navy)]">
+                    {d.status}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(d)}
+                      aria-label={`Edit domain: ${d.name}`}
+                      className="font-semibold text-[var(--indigo)] hover:underline"
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -82,7 +82,25 @@ export default async function ProblemStatementsPage({
       ) : visibleStatements.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
           <p className="text-sm font-semibold text-[var(--ink-navy)]">
-            No published problem statements match this view yet.
+            {selectedDomain
+              ? `No published problem statements exist in ${selectedDomain.name} yet.`
+              : "No problem statements are published yet."}
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            {selectedDomain ? (
+              <>
+                Try another track or{" "}
+                <Link
+                  href="/problem-statements"
+                  className="font-semibold text-[var(--indigo)] underline"
+                >
+                  view all domains
+                </Link>
+                .
+              </>
+            ) : (
+              "Published challenge briefs will appear here before problem statement selection opens."
+            )}
           </p>
         </div>
       ) : (

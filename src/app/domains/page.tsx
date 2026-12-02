@@ -47,10 +47,19 @@ export default async function DomainsPage() {
       ) : !domains || domains.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
           <p className="text-sm font-semibold text-[var(--ink-navy)]">
-            No domains are published yet.
+            No challenge domains are published yet.
           </p>
           <p className="mt-1 text-xs text-[var(--muted-soft)]">
-            Tracks will appear here as soon as organisers publish them.
+            Organisers will publish tracks here prior to challenge selection. Meanwhile,
+            review the portal schedule on the{" "}
+            <Link href="/" className="font-semibold text-[var(--indigo)] underline">
+              home page
+            </Link>{" "}
+            or prepare your account in{" "}
+            <Link href="/dashboard" className="font-semibold text-[var(--indigo)] underline">
+              Team Dashboard
+            </Link>
+            .
           </p>
         </div>
       ) : (

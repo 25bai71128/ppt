@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 
@@ -116,6 +117,17 @@ export function AdminPsClient({
         {error && (
           <AlertBanner id="ps-form-error" variant="error">
             {error}
+          </AlertBanner>
+        )}
+        {domains.length === 0 && (
+          <AlertBanner variant="info">
+            <span>Create at least one domain before adding problem statements. </span>
+            <Link
+              href="/admin/domains"
+              className="font-semibold text-[var(--indigo)] underline"
+            >
+              Go to Manage Domains →
+            </Link>
           </AlertBanner>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -265,56 +277,67 @@ export function AdminPsClient({
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Problem statements list</caption>
-          <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
-            <tr>
-              <th scope="col" className="px-4 py-3">
-                #
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Title
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Slug
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Status
-              </th>
-              <th scope="col" className="px-4 py-3 text-right">
-                Edit
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
-            {statements.map((ps) => (
-              <tr key={ps.id}>
-                <td className="px-4 py-3 font-mono text-xs">PS-{ps.ps_number}</td>
-                <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
-                  {ps.title}
-                </td>
-                <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
-                  {ps.slug}
-                </td>
-                <td className="px-4 py-3 text-xs font-semibold uppercase text-[var(--ink-navy)]">
-                  {ps.status}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(ps)}
-                    aria-label={`Edit PS-${ps.ps_number}: ${ps.title}`}
-                    className="font-semibold text-[var(--indigo)] hover:underline"
-                  >
-                    Edit
-                  </button>
-                </td>
+      {statements.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-8 text-center">
+          <p className="text-sm font-semibold text-[var(--ink-navy)]">
+            No problem statements yet.
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Use the form above to draft or publish your first problem statement brief.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Problem statements list</caption>
+            <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
+              <tr>
+                <th scope="col" className="px-4 py-3">
+                  #
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Title
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Slug
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Edit
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {statements.map((ps) => (
+                <tr key={ps.id}>
+                  <td className="px-4 py-3 font-mono text-xs">PS-{ps.ps_number}</td>
+                  <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
+                    {ps.title}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
+                    {ps.slug}
+                  </td>
+                  <td className="px-4 py-3 text-xs font-semibold uppercase text-[var(--ink-navy)]">
+                    {ps.status}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(ps)}
+                      aria-label={`Edit PS-${ps.ps_number}: ${ps.title}`}
+                      className="font-semibold text-[var(--indigo)] hover:underline"
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

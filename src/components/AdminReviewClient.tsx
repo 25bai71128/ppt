@@ -210,81 +210,95 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
         <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
           Submitted File Versions
         </h2>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">
-              Submitted file versions and security scan status
-            </caption>
-            <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
-              <tr>
-                <th scope="col" className="px-4 py-2.5">
-                  Version
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Filename
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Size
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  AV Scan
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Uploaded
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right">
-                  Download
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {versions.map((v) => (
-                <tr key={v.id}>
-                  <td className="px-4 py-2.5 font-mono">v{v.version_number}</td>
-                  <td className="max-w-xs break-all px-4 py-2.5 text-[var(--ink-navy)]">
-                    {v.original_filename}
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
-                    {formatBytes(v.size_bytes)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {v.scan_status === "skipped" || v.scan_status === "pending" ? (
-                      <span className="inline-flex items-center gap-1 rounded border border-[#F3D08A] bg-[#FEF7E6] px-2 py-0.5 text-xs font-semibold text-[var(--warning)]">
-                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>Unscanned ({v.scan_status})</span>
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold text-[var(--success)]">
-                        {v.scan_status}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
-                    {formatIst(v.uploaded_at)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(v.id)}
-                      disabled={downloadingId === v.id}
-                      aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {downloadingId === v.id ? "Preparing..." : "Download"}
-                      </span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-[var(--warning)]">
-          Warning: Files marked Unscanned should be opened only in a sandboxed viewer or
-          on a managed device.
-        </p>
+        {versions.length === 0 ? (
+          <div className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-6 text-center">
+            <p className="text-sm font-semibold text-[var(--ink-navy)]">
+              No uploaded file versions yet.
+            </p>
+            <p className="mt-1 text-xs text-[var(--muted-soft)]">
+              Versions will appear here once the team completes a verified .pptx or .pdf
+              submission.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="mt-3 overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">
+                  Submitted file versions and security scan status
+                </caption>
+                <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5">
+                      Version
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Filename
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Size
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      AV Scan
+                    </th>
+                    <th scope="col" className="px-4 py-2.5">
+                      Uploaded
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-right">
+                      Download
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {versions.map((v) => (
+                    <tr key={v.id}>
+                      <td className="px-4 py-2.5 font-mono">v{v.version_number}</td>
+                      <td className="max-w-xs break-all px-4 py-2.5 text-[var(--ink-navy)]">
+                        {v.original_filename}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
+                        {formatBytes(v.size_bytes)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {v.scan_status === "skipped" || v.scan_status === "pending" ? (
+                          <span className="inline-flex items-center gap-1 rounded border border-[#F3D08A] bg-[#FEF7E6] px-2 py-0.5 text-xs font-semibold text-[var(--warning)]">
+                            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>Unscanned ({v.scan_status})</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs font-semibold text-[var(--success)]">
+                            {v.scan_status}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
+                        {formatIst(v.uploaded_at)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(v.id)}
+                          disabled={downloadingId === v.id}
+                          aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {downloadingId === v.id ? "Preparing..." : "Download"}
+                          </span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-[var(--warning)]">
+              Warning: Files marked Unscanned should be opened only in a sandboxed viewer
+              or on a managed device.
+            </p>
+          </>
+        )}
       </section>
 
       {/* Review Decision Controls */}

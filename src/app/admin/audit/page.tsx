@@ -32,6 +32,16 @@ export default async function AdminAuditPage() {
           <AlertBanner variant="error">
             Unable to load audit log entries right now. Please refresh to try again.
           </AlertBanner>
+        ) : !logs || logs.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
+            <p className="text-sm font-semibold text-[var(--ink-navy)]">
+              No audit log entries recorded yet.
+            </p>
+            <p className="mt-1 text-xs text-[var(--muted-soft)]">
+              Team registrations, submissions, review decisions, exports, and settings
+              changes will appear here automatically.
+            </p>
+          </div>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
             <table className="w-full text-left text-xs">

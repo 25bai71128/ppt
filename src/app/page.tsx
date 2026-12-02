@@ -228,7 +228,11 @@ export default async function HomePage() {
               Challenge domains have not been published yet.
             </p>
             <p className="mt-1 text-xs text-[var(--muted-soft)]">
-              Published tracks and problem statements will appear here once released by the organisers.
+              Organisers publish tracks before team selection opens. Review the{" "}
+              <Link href="/terms" className="font-semibold text-[var(--indigo)] underline">
+                Terms & Eligibility Rules
+              </Link>{" "}
+              or sign in to your dashboard to prepare your team registration.
             </p>
           </div>
         ) : (
