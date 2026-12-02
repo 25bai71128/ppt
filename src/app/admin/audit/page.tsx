@@ -7,7 +7,9 @@ export default async function AdminAuditPage() {
 
   const { data: logs } = await supabase
     .from("audit_logs")
-    .select("id, category, actor_id, action, entity_type, entity_id, before_data, after_data, created_at")
+    .select(
+      "id, category, actor_id, action, entity_type, entity_id, before_data, after_data, created_at"
+    )
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -15,36 +17,55 @@ export default async function AdminAuditPage() {
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-bold text-[#17243A]">Audit Logs</h1>
-          <p className="mt-1 text-xs text-[#4B5565]">
-            Immutable, PII-free operational trail. Security category is restricted to Super Admins.
+        <div className="border-b border-[var(--border-subtle)] pb-5">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+            Audit Logs
+          </h1>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Immutable, PII-free operational trail. Security category is restricted to
+            Super Admins.
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
+        <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F6F8FB] font-semibold text-[#4B5565]">
+            <caption className="sr-only">Operational audit log entries</caption>
+            <thead className="bg-[var(--bg-soft)] font-semibold text-[var(--muted-soft)]">
               <tr>
-                <th className="px-4 py-3">Time (IST)</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">After</th>
+                <th scope="col" className="px-4 py-3">
+                  Time (IST)
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Category
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Action
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Entity
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  After
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {(logs ?? []).map((log) => (
                 <tr key={log.id}>
-                  <td className="px-4 py-2.5 whitespace-nowrap text-[#4B5565]">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[var(--muted-soft)]">
                     {formatIst(log.created_at)}
                   </td>
-                  <td className="px-4 py-2.5 font-semibold uppercase">{log.category}</td>
-                  <td className="px-4 py-2.5 font-mono">{log.action}</td>
-                  <td className="px-4 py-2.5 font-mono text-[#4B5565]">
-                    {log.entity_type} {log.entity_id ? `#${log.entity_id.slice(0, 8)}` : ""}
+                  <td className="px-4 py-2.5 font-semibold uppercase text-[var(--ink-navy)]">
+                    {log.category}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-[#4B5565]">
+                  <td className="px-4 py-2.5 font-mono text-[var(--ink-navy)]">
+                    {log.action}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[var(--muted-soft)]">
+                    {log.entity_type}{" "}
+                    {log.entity_id ? `#${log.entity_id.slice(0, 8)}` : ""}
+                  </td>
+                  <td className="max-w-xs break-all px-4 py-2.5 font-mono text-[var(--muted-soft)] sm:max-w-md">
                     {log.after_data ? JSON.stringify(log.after_data) : "—"}
                   </td>
                 </tr>

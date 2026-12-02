@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export function AdminRolesClient({
   recentlyReauthenticated,
@@ -28,7 +29,7 @@ export function AdminRolesClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target_user_id: targetUserId.trim(), role }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(json.error || "Unable to grant admin role.");
         return;
@@ -36,6 +37,8 @@ export function AdminRolesClient({
       setTargetUserId("");
       setSuccess("Admin role granted and audited.");
       router.refresh();
+    } catch {
+      setError("Network error while granting admin role.");
     } finally {
       setBusy(false);
     }
@@ -52,7 +55,7 @@ export function AdminRolesClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target_user_id: revokeId.trim() }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(json.error || "Unable to revoke admin role.");
         return;
@@ -60,6 +63,8 @@ export function AdminRolesClient({
       setRevokeId("");
       setSuccess("Admin role revoked and audited.");
       router.refresh();
+    } catch {
+      setError("Network error while revoking admin role.");
     } finally {
       setBusy(false);
     }
@@ -68,76 +73,123 @@ export function AdminRolesClient({
   return (
     <div className="space-y-6">
       {!recentlyReauthenticated && (
-        <div className="rounded-lg border border-[#F3D08A] bg-[#FEF7E6] p-4 text-xs text-[#8A5A0B]">
-          Managing admin roles requires MFA re-authentication within the last 10 minutes.{" "}
-          <Link href="/admin/mfa?next=/admin/admins" className="font-semibold text-[#4338CA] underline">
+        <AlertBanner variant="warning">
+          <span>
+            Managing admin roles requires MFA re-authentication within the last 10
+            minutes.{" "}
+          </span>
+          <Link
+            href="/admin/mfa?next=/admin/admins"
+            className="font-semibold text-[var(--indigo)] underline"
+          >
             Re-authenticate now →
           </Link>
-        </div>
+        </AlertBanner>
       )}
 
       {error && (
-        <div role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]">
+        <AlertBanner id="roles-error" variant="error">
           {error}
-        </div>
+        </AlertBanner>
       )}
       {success && (
-        <div role="status" className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-sm text-[#0F6E4A]">
+        <AlertBanner id="roles-success" variant="success">
           {success}
-        </div>
+        </AlertBanner>
       )}
 
-      <form onSubmit={handleGrant} className="rounded-xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#17243A]">Grant Admin Role</h2>
-        <p className="text-xs text-[#4B5565]">
-          Target user must already have a verified Supabase Auth account. They must enrol TOTP MFA
-          on first admin sign-in.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <input
-            type="text"
-            required
-            placeholder="Target User UUID"
-            value={targetUserId}
-            onChange={(e) => setTargetUserId(e.target.value)}
-            className="flex-1 min-w-64 rounded-md border border-[#CBD5E1] px-3 py-2 font-mono text-sm"
-          />
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as "admin" | "super_admin")}
-            className="rounded-md border border-[#CBD5E1] px-3 py-2 text-sm"
-          >
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
+      <form
+        onSubmit={handleGrant}
+        className="space-y-4 rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6"
+      >
+        <div>
+          <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
+            Grant Admin Role
+          </h2>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Target user must already have a verified Supabase Auth account. They must
+            enrol TOTP MFA on first admin sign-in.
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 w-full sm:flex-1">
+            <label
+              htmlFor="grant-user-id"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Target User UUID
+            </label>
+            <input
+              id="grant-user-id"
+              type="text"
+              required
+              placeholder="00000000-0000-0000-0000-000000000000"
+              value={targetUserId}
+              onChange={(e) => setTargetUserId(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 font-mono text-sm text-[var(--ink-navy)]"
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <label
+              htmlFor="grant-role"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Role
+            </label>
+            <select
+              id="grant-role"
+              value={role}
+              onChange={(e) => setRole(e.target.value as "admin" | "super_admin")}
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
+            >
+              <option value="admin">Admin</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+          </div>
           <button
             type="submit"
             disabled={busy}
-            className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 sm:w-auto"
           >
             Grant Role
           </button>
         </div>
       </form>
 
-      <form onSubmit={handleRevoke} className="rounded-xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#B42318]">Revoke Admin Role</h2>
-        <p className="text-xs text-[#4B5565]">
-          Database enforces keeping at least two Super Admins at all times.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <input
-            type="text"
-            required
-            placeholder="Target User UUID"
-            value={revokeId}
-            onChange={(e) => setRevokeId(e.target.value)}
-            className="flex-1 min-w-64 rounded-md border border-[#CBD5E1] px-3 py-2 font-mono text-sm"
-          />
+      <form
+        onSubmit={handleRevoke}
+        className="space-y-4 rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6"
+      >
+        <div>
+          <h2 className="font-display text-lg font-bold text-[var(--danger)]">
+            Revoke Admin Role
+          </h2>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Database enforces keeping at least two Super Admins at all times.
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 w-full sm:flex-1">
+            <label
+              htmlFor="revoke-user-id"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Target User UUID
+            </label>
+            <input
+              id="revoke-user-id"
+              type="text"
+              required
+              placeholder="00000000-0000-0000-0000-000000000000"
+              value={revokeId}
+              onChange={(e) => setRevokeId(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 font-mono text-sm text-[var(--ink-navy)]"
+            />
+          </div>
           <button
             type="submit"
             disabled={busy}
-            className="rounded-md bg-[#B42318] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--danger)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 sm:w-auto"
           >
             Revoke Role
           </button>

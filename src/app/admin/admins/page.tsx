@@ -11,8 +11,10 @@ export default async function AdminRolesPage() {
   return (
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-[#17243A]">Manage Admin Accounts</h1>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+          Manage Admin Accounts
+        </h1>
         <AdminRolesClient recentlyReauthenticated={ctx.recentlyReauthenticated} />
       </div>
     </div>

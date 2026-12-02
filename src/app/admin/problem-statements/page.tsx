@@ -14,15 +14,17 @@ export default async function AdminProblemStatementsPage() {
       .order("display_order", { ascending: true }),
     supabase
       .from("problem_statements")
-      .select("id, domain_id, ps_number, slug, title, short_description, body_markdown, status")
+      .select(
+        "id, domain_id, ps_number, slug, title, short_description, body_markdown, status"
+      )
       .order("ps_number", { ascending: true }),
   ]);
 
   return (
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-[#17243A]">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
           Manage Problem Statements
         </h1>
         <AdminPsClient

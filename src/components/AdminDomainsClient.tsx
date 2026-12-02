@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 interface DomainItem {
   id: string;
@@ -14,6 +15,8 @@ interface DomainItem {
 
 export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
   const router = useRouter();
+  const formHeadingRef = useRef<HTMLHeadingElement>(null);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -31,6 +34,9 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
     setDisplayOrder(d.display_order);
     setStatus(d.status);
     setError(null);
+    requestAnimationFrame(() => {
+      formHeadingRef.current?.focus();
+    });
   }
 
   function resetForm() {
@@ -60,13 +66,15 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
           status,
         }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(json.error || "Unable to save domain.");
         return;
       }
       resetForm();
       router.refresh();
+    } catch {
+      setError("Network error while saving domain.");
     } finally {
       setBusy(false);
     }
@@ -74,56 +82,89 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleSubmit} className="rounded-xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#17243A]">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6"
+      >
+        <h2
+          ref={formHeadingRef}
+          tabIndex={-1}
+          className="font-display text-lg font-bold text-[var(--ink-navy)] focus:outline-none"
+        >
           {editingId ? "Edit Domain" : "Create Domain"}
         </h2>
         {error && (
-          <div role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B42318]">
+          <AlertBanner id="domain-form-error" variant="error">
             {error}
-          </div>
+          </AlertBanner>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-[#17243A]">Name</label>
+            <label
+              htmlFor="domain-name"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Name
+            </label>
             <input
+              id="domain-name"
               type="text"
               required
               minLength={2}
               maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#17243A]">Slug (a-z, 0-9, -)</label>
+            <label
+              htmlFor="domain-slug"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Slug (a-z, 0-9, -)
+            </label>
             <input
+              id="domain-slug"
               type="text"
               required
               pattern="[a-z0-9-]{2,60}"
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 font-mono text-sm"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 font-mono text-sm text-[var(--ink-navy)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#17243A]">Display Order</label>
+            <label
+              htmlFor="domain-order"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Display Order
+            </label>
             <input
+              id="domain-order"
               type="number"
               min={0}
               max={9999}
               value={displayOrder}
               onChange={(e) => setDisplayOrder(Number(e.target.value))}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#17243A]">Status</label>
+            <label
+              htmlFor="domain-status"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Status
+            </label>
             <select
+              id="domain-status"
               value={status}
-              onChange={(e) => setStatus(e.target.value as "draft" | "published" | "archived")}
-              className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm"
+              onChange={(e) =>
+                setStatus(e.target.value as "draft" | "published" | "archived")
+              }
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
             >
               <option value="draft">Draft</option>
               <option value="published">Published</option>
@@ -132,20 +173,26 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
           </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#17243A]">Description</label>
+          <label
+            htmlFor="domain-description"
+            className="block text-xs font-semibold text-[var(--ink-navy)]"
+          >
+            Description
+          </label>
           <textarea
+            id="domain-description"
             rows={2}
             maxLength={1000}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
           />
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             type="submit"
             disabled={busy}
-            className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3] disabled:opacity-50"
+            className="rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
             {busy ? "Saving..." : editingId ? "Update Domain" : "Create Domain"}
           </button>
@@ -153,7 +200,7 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-md border border-[#CBD5E1] px-4 py-2 text-sm font-semibold text-[#17243A]"
+              className="rounded-md border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
             >
               Cancel
             </button>
@@ -161,29 +208,47 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
+      <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#F6F8FB] text-xs font-semibold text-[#4B5565]">
+          <caption className="sr-only">Challenge domains list</caption>
+          <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
             <tr>
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Slug</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Edit</th>
+              <th scope="col" className="px-4 py-3">
+                Order
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Name
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Slug
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Status
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                Edit
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E2E8F0]">
+          <tbody className="divide-y divide-[var(--border-subtle)]">
             {domains.map((d) => (
               <tr key={d.id}>
                 <td className="px-4 py-3 font-mono text-xs">{d.display_order}</td>
-                <td className="px-4 py-3 font-semibold">{d.name}</td>
-                <td className="px-4 py-3 font-mono text-xs text-[#4B5565]">{d.slug}</td>
-                <td className="px-4 py-3 text-xs font-semibold uppercase">{d.status}</td>
+                <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
+                  {d.name}
+                </td>
+                <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
+                  {d.slug}
+                </td>
+                <td className="px-4 py-3 text-xs font-semibold uppercase text-[var(--ink-navy)]">
+                  {d.status}
+                </td>
                 <td className="px-4 py-3 text-right">
                   <button
                     type="button"
                     onClick={() => startEdit(d)}
-                    className="font-semibold text-[#4338CA] hover:underline"
+                    aria-label={`Edit domain: ${d.name}`}
+                    className="font-semibold text-[var(--indigo)] hover:underline"
                   >
                     Edit
                   </button>

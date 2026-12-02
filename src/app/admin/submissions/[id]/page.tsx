@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/security/require-admin";
 import { AdminNav } from "@/components/AdminNav";
 import { AdminReviewClient } from "@/components/AdminReviewClient";
-import type { PortalStatus } from "@/components/StatusBadge";
+import { StatusBadge, type PortalStatus } from "@/components/StatusBadge";
+import { formatIst } from "@/lib/time";
 
 export default async function AdminSubmissionDetailPage({
   params,
@@ -41,7 +42,9 @@ export default async function AdminSubmissionDetailPage({
         .order("is_leader", { ascending: false }),
       supabase
         .from("submission_versions")
-        .select("id, version_number, original_filename, detected_type, size_bytes, scan_status, uploaded_at")
+        .select(
+          "id, version_number, original_filename, detected_type, size_bytes, scan_status, uploaded_at"
+        )
         .eq("submission_id", sub.id)
         .order("version_number", { ascending: false }),
       supabase
@@ -52,52 +55,88 @@ export default async function AdminSubmissionDetailPage({
         .maybeSingle(),
     ]);
 
+  const teamName = teamObj?.team_name ?? "Team";
+
   return (
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <Link
           href="/admin/submissions"
-          className="text-xs font-semibold text-[#4338CA] hover:underline"
+          className="inline-block text-xs font-semibold text-[var(--indigo)] hover:underline"
         >
           ← Back to Submissions
         </Link>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[#4B5565]">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+              {teamName}
+            </h1>
+            <p className="mt-1 text-xs text-[var(--muted-soft)]">
+              Confirmation:{" "}
+              <span className="font-mono text-[var(--ink-navy)]">
+                {sub.confirmation_code}
+              </span>{" "}
+              · Submitted{" "}
+              <span className="font-mono">{formatIst(sub.submitted_at)}</span>
+            </p>
+          </div>
+          <StatusBadge status={sub.status as PortalStatus} />
+        </header>
+
+        <section className="rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6">
+          <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
             Team Summary & Problem Statement
           </h2>
-          <p className="mt-2 text-sm font-semibold text-[#17243A]">
+          <p className="mt-2 text-sm font-semibold text-[var(--ink-navy)]">
             {psObj ? `PS-${psObj.ps_number}: ${psObj.title}` : "No problem statement"}
           </p>
-          <div className="mt-4 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F6F8FB] text-xs font-semibold text-[#4B5565]">
+              <caption className="sr-only">Team roster members</caption>
+              <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
                 <tr>
-                  <th className="px-4 py-2">Name</th>
-                  <th className="px-4 py-2">Email</th>
-                  <th className="px-4 py-2">Role</th>
-                  <th className="px-4 py-2">Affiliation</th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Name
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Email
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Role
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Affiliation
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {(members ?? []).map((m, idx) => (
                   <tr key={idx}>
-                    <td className="px-4 py-2 font-medium">{m.full_name}</td>
-                    <td className="px-4 py-2 text-[#4B5565]">{m.email}</td>
-                    <td className="px-4 py-2">{m.is_leader ? "Leader" : "Member"}</td>
-                    <td className="px-4 py-2 text-[#4B5565]">{m.affiliation || "—"}</td>
+                    <td className="px-4 py-2.5 font-medium text-[var(--ink-navy)]">
+                      {m.full_name}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
+                      {m.email}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {m.is_leader ? "Leader" : "Member"}
+                    </td>
+                    <td className="px-4 py-2.5 text-[var(--muted-soft)]">
+                      {m.affiliation || "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
         <AdminReviewClient
           submissionId={sub.id}
           teamId={sub.team_id}
-          teamName={teamObj?.team_name ?? "Team"}
+          teamName={teamName}
           status={sub.status as PortalStatus}
           rowVersion={sub.row_version}
           confirmationCode={sub.confirmation_code}

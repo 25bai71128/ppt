@@ -12,8 +12,8 @@ export default async function AdminSettingsPage() {
   return (
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
-      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-        <h1 className="text-2xl font-bold text-[#17243A]">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
           Event Settings & Time Windows
         </h1>
         <AdminSettingsClient

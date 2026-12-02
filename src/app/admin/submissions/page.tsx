@@ -53,86 +53,125 @@ export default async function AdminSubmissionsPage({
     <div>
       <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
           <div>
-            <h1 className="text-2xl font-bold text-[#17243A]">Submissions</h1>
-            <p className="mt-1 text-xs text-[#4B5565]">
-              Showing {rows?.length ?? 0} of {count ?? 0} submissions (50 per page). Eligibility
-              data is never displayed.
+            <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+              Submissions
+            </h1>
+            <p className="mt-1 text-xs text-[var(--muted-soft)]">
+              Showing {rows?.length ?? 0} of {count ?? 0} submissions ({PAGE_SIZE} per
+              page). Eligibility data is never displayed.
             </p>
           </div>
         </div>
 
-        <form method="GET" className="flex flex-wrap gap-3 rounded-xl border border-[#E2E8F0] bg-[#F6F8FB] p-4">
-          <input
-            type="search"
-            name="q"
-            defaultValue={trimmedQ}
-            placeholder="Search team name or confirmation code..."
-            className="min-w-60 flex-1 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
-          />
-          <select
-            name="status"
-            defaultValue={status}
-            aria-label="Filter by status"
-            className="rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">All Statuses</option>
-            <option value="submitted">Submitted</option>
-            <option value="under_review">Under Review</option>
-            <option value="selected">Selected</option>
-            <option value="rejected">Rejected</option>
-          </select>
+        <form
+          method="GET"
+          className="flex flex-col gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4 sm:flex-row sm:items-end"
+        >
+          <div className="min-w-0 w-full sm:flex-1">
+            <label
+              htmlFor="sub-search"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Search Team or Confirmation Code
+            </label>
+            <input
+              id="sub-search"
+              type="search"
+              name="q"
+              defaultValue={trimmedQ}
+              placeholder="Team name or confirmation code..."
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
+            />
+          </div>
+
+          <div className="w-full sm:w-48">
+            <label
+              htmlFor="sub-status"
+              className="block text-xs font-semibold text-[var(--ink-navy)]"
+            >
+              Status
+            </label>
+            <select
+              id="sub-status"
+              name="status"
+              defaultValue={status}
+              className="mt-1 block w-full rounded-md border border-[var(--border-strong)] bg-white px-3 py-2 text-sm text-[var(--ink-navy)]"
+            >
+              <option value="all">All Statuses</option>
+              <option value="submitted">Submitted</option>
+              <option value="under_review">Under Review</option>
+              <option value="selected">Selected</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+
           <button
             type="submit"
-            className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3]"
+            className="w-full rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 sm:w-auto"
           >
             Filter
           </button>
         </form>
 
         {!rows || rows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F6F8FB] p-10 text-center text-sm text-[#4B5565]">
+          <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center text-sm text-[var(--muted-soft)]">
             No submissions match your search criteria.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F6F8FB] text-xs font-semibold text-[#4B5565]">
+              <caption className="sr-only">Submitted team decks</caption>
+              <thead className="bg-[var(--bg-soft)] text-xs font-semibold text-[var(--muted-soft)]">
                 <tr>
-                  <th className="px-4 py-3">Team</th>
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Problem Statement</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Submitted</th>
-                  <th className="px-4 py-3 text-right">Review</th>
+                  <th scope="col" className="px-4 py-3">
+                    Team
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Code
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Problem Statement
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Submitted
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    Review
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {rows.map((row) => {
                   const teamObj = Array.isArray(row.teams) ? row.teams[0] : row.teams;
                   const psObj = Array.isArray(teamObj?.problem_statements)
                     ? teamObj.problem_statements[0]
                     : teamObj?.problem_statements;
                   return (
-                    <tr key={row.id} className="hover:bg-[#F6F8FB]">
-                      <td className="px-4 py-3 font-semibold text-[#17243A]">
+                    <tr key={row.id} className="hover:bg-[var(--bg-soft)]">
+                      <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
                         {teamObj?.team_name}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs">{row.confirmation_code}</td>
-                      <td className="px-4 py-3 text-xs text-[#4B5565]">
+                      <td className="px-4 py-3 font-mono text-xs">
+                        {row.confirmation_code}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[var(--muted-soft)]">
                         {psObj ? `PS-${psObj.ps_number}: ${psObj.title}` : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={row.status as PortalStatus} />
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#4B5565]">
+                      <td className="px-4 py-3 font-mono text-xs text-[var(--muted-soft)]">
                         {formatIst(row.submitted_at)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Link
                           href={`/admin/submissions/${row.id}`}
-                          className="font-semibold text-[#4338CA] hover:underline"
+                          className="whitespace-nowrap font-semibold text-[var(--indigo)] hover:underline"
                         >
                           Open →
                         </Link>
@@ -145,7 +184,10 @@ export default async function AdminSubmissionsPage({
           </div>
         )}
 
-        <div className="flex items-center justify-between text-xs text-[#4B5565]">
+        <nav
+          aria-label="Submissions pagination"
+          className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted-soft)]"
+        >
           <span>
             Page {page} of {totalPages}
           </span>
@@ -153,7 +195,7 @@ export default async function AdminSubmissionsPage({
             {page > 1 && (
               <Link
                 href={`/admin/submissions?q=${encodeURIComponent(trimmedQ)}&status=${encodeURIComponent(status)}&page=${page - 1}`}
-                className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#17243A]"
+                className="rounded border border-[var(--border-strong)] bg-white px-3 py-1.5 font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
               >
                 Previous
               </Link>
@@ -161,13 +203,13 @@ export default async function AdminSubmissionsPage({
             {page < totalPages && (
               <Link
                 href={`/admin/submissions?q=${encodeURIComponent(trimmedQ)}&status=${encodeURIComponent(status)}&page=${page + 1}`}
-                className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#17243A]"
+                className="rounded border border-[var(--border-strong)] bg-white px-3 py-1.5 font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
               >
                 Next
               </Link>
             )}
           </div>
-        </div>
+        </nav>
       </div>
     </div>
   );
