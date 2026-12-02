@@ -25,6 +25,7 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
   const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   function startEdit(d: DomainItem) {
     setEditingId(d.id);
@@ -34,6 +35,7 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
     setDisplayOrder(d.display_order);
     setStatus(d.status);
     setError(null);
+    setSuccess(null);
     requestAnimationFrame(() => {
       formHeadingRef.current?.focus();
     });
@@ -52,6 +54,8 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
+    const wasEditing = Boolean(editingId);
     setBusy(true);
     try {
       const res = await fetch("/api/admin/domains", {
@@ -72,6 +76,7 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
         return;
       }
       resetForm();
+      setSuccess(wasEditing ? "Domain updated." : "Domain created.");
       router.refresh();
     } catch {
       setError("Network error while saving domain.");
@@ -96,6 +101,11 @@ export function AdminDomainsClient({ domains }: { domains: DomainItem[] }) {
         {error && (
           <AlertBanner id="domain-form-error" variant="error">
             {error}
+          </AlertBanner>
+        )}
+        {success && (
+          <AlertBanner id="domain-form-success" variant="success">
+            {success}
           </AlertBanner>
         )}
         <div className="grid gap-4 sm:grid-cols-2">

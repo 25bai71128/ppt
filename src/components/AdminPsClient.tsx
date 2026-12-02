@@ -41,6 +41,7 @@ export function AdminPsClient({
   const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   function startEdit(ps: PsItem) {
     setEditingId(ps.id);
@@ -52,6 +53,7 @@ export function AdminPsClient({
     setBodyMarkdown(ps.body_markdown ?? "");
     setStatus(ps.status);
     setError(null);
+    setSuccess(null);
     requestAnimationFrame(() => {
       formHeadingRef.current?.focus();
     });
@@ -71,6 +73,8 @@ export function AdminPsClient({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
+    const wasEditing = Boolean(editingId);
     setBusy(true);
     try {
       const res = await fetch("/api/admin/problem-statements", {
@@ -93,6 +97,9 @@ export function AdminPsClient({
         return;
       }
       resetForm();
+      setSuccess(
+        wasEditing ? "Problem statement updated." : "Problem statement created."
+      );
       router.refresh();
     } catch {
       setError("Network error while saving problem statement.");
@@ -117,6 +124,11 @@ export function AdminPsClient({
         {error && (
           <AlertBanner id="ps-form-error" variant="error">
             {error}
+          </AlertBanner>
+        )}
+        {success && (
+          <AlertBanner id="ps-form-success" variant="success">
+            {success}
           </AlertBanner>
         )}
         {domains.length === 0 && (
