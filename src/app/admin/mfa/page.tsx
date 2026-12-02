@@ -122,8 +122,19 @@ function AdminMfaContent() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-md px-3 py-10 text-sm text-[var(--muted-soft)] sm:px-6">
-        Checking admin MFA status...
+      <div
+        role="status"
+        aria-live="polite"
+        className="mx-auto max-w-md px-3 py-10 sm:px-6"
+      >
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+            Admin MFA Verification
+          </h1>
+          <p className="mt-2 text-sm text-[var(--muted-soft)]">
+            Checking admin MFA status...
+          </p>
+        </div>
       </div>
     );
   }
@@ -131,9 +142,14 @@ function AdminMfaContent() {
   if (!authorizedAdmin) {
     return (
       <div className="mx-auto max-w-md px-3 py-10 sm:px-6">
-        <AlertBanner variant="error" title="Unauthorised">
-          <p>This account does not have admin privileges.</p>
-        </AlertBanner>
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+            Unauthorised
+          </h1>
+          <AlertBanner variant="error" className="mt-4">
+            <p>This account does not have admin privileges.</p>
+          </AlertBanner>
+        </div>
       </div>
     );
   }
@@ -215,8 +231,17 @@ export default function AdminMfaPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-md px-3 py-10 text-sm text-[var(--muted-soft)] sm:px-6">
-          Loading MFA...
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-auto max-w-md px-3 py-10 sm:px-6"
+        >
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-white p-4 sm:p-8">
+            <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
+              Admin MFA Verification
+            </h1>
+            <p className="mt-2 text-sm text-[var(--muted-soft)]">Loading MFA...</p>
+          </div>
         </div>
       }
     >
