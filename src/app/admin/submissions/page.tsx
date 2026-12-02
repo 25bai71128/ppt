@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/security/require-admin";
 import { AdminNav } from "@/components/AdminNav";
 import { StatusBadge, type PortalStatus } from "@/components/StatusBadge";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { formatIst } from "@/lib/time";
 
 const PAGE_SIZE = 50;
@@ -46,7 +47,7 @@ export default async function AdminSubmissionsPage({
     );
   }
 
-  const { data: rows, count } = await query;
+  const { data: rows, count, error: submissionsError } = await query;
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   return (
@@ -115,7 +116,11 @@ export default async function AdminSubmissionsPage({
           </button>
         </form>
 
-        {!rows || rows.length === 0 ? (
+        {submissionsError ? (
+          <AlertBanner variant="error">
+            Unable to load submissions right now. Please refresh to try again.
+          </AlertBanner>
+        ) : !rows || rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center text-sm text-[var(--muted-soft)]">
             No submissions match your search criteria.
           </div>

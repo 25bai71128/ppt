@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export default async function ProblemStatementsPage({
@@ -9,13 +10,13 @@ export default async function ProblemStatementsPage({
   const { domain: domainFilter } = await searchParams;
   const supabase = await createServerSupabaseClient();
 
-  const { data: domains } = await supabase
+  const { data: domains, error: domainsError } = await supabase
     .from("domains")
     .select("id, name, slug")
     .eq("status", "published")
     .order("display_order", { ascending: true });
 
-  const { data: statements } = await supabase
+  const { data: statements, error: statementsError } = await supabase
     .from("problem_statements")
     .select("id, domain_id, ps_number, slug, title, short_description")
     .eq("status", "published")
@@ -74,7 +75,11 @@ export default async function ProblemStatementsPage({
         )}
       </div>
 
-      {visibleStatements.length === 0 ? (
+      {domainsError || statementsError ? (
+        <AlertBanner variant="error" className="mt-8">
+          Unable to load problem statements right now. Please refresh in a moment.
+        </AlertBanner>
+      ) : visibleStatements.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
           <p className="text-sm font-semibold text-[var(--ink-navy)]">
             No published problem statements match this view yet.

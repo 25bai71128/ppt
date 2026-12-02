@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSettings, getWindowStates } from "@/lib/settings";
 import { formatBytes, formatIst } from "@/lib/time";
@@ -11,7 +12,7 @@ export default async function HomePage() {
     createServerSupabaseClient(),
   ]);
 
-  const { data: domains } = await supabase
+  const { data: domains, error: domainsError } = await supabase
     .from("domains")
     .select("id, name, slug, description")
     .eq("status", "published")
@@ -217,7 +218,11 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        {!domains || domains.length === 0 ? (
+        {domainsError ? (
+          <AlertBanner variant="error" className="mt-6">
+            Unable to load challenge domains right now. Please refresh in a moment.
+          </AlertBanner>
+        ) : !domains || domains.length === 0 ? (
           <div className="mt-6 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-8 text-center">
             <p className="text-sm font-semibold text-[var(--ink-navy)]">
               Challenge domains have not been published yet.

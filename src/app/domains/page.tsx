@@ -1,16 +1,17 @@
 import Link from "next/link";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export default async function DomainsPage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data: domains } = await supabase
+  const { data: domains, error: domainsError } = await supabase
     .from("domains")
     .select("id, name, slug, description, display_order")
     .eq("status", "published")
     .order("display_order", { ascending: true });
 
-  const { data: psRows } = await supabase
+  const { data: psRows, error: psError } = await supabase
     .from("problem_statements")
     .select("id, domain_id")
     .eq("status", "published");
@@ -39,7 +40,11 @@ export default async function DomainsPage() {
         </Link>
       </div>
 
-      {!domains || domains.length === 0 ? (
+      {domainsError || psError ? (
+        <AlertBanner variant="error" className="mt-8">
+          Unable to load challenge domains right now. Please refresh in a moment.
+        </AlertBanner>
+      ) : !domains || domains.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
           <p className="text-sm font-semibold text-[var(--ink-navy)]">
             No domains are published yet.

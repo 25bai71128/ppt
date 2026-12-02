@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/security/require-admin";
 import { AdminNav } from "@/components/AdminNav";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default async function AdminOverviewPage() {
   const { supabase, ctx } = await requireAdminPage({ currentPath: "/admin" });
 
   const [
-    { count: teamsCount },
-    { count: totalSubs },
-    { count: submittedCount },
-    { count: underReviewCount },
-    { count: selectedCount },
-    { count: rejectedCount },
+    { count: teamsCount, error: teamsError },
+    { count: totalSubs, error: totalError },
+    { count: submittedCount, error: submittedError },
+    { count: underReviewCount, error: underReviewError },
+    { count: selectedCount, error: selectedError },
+    { count: rejectedCount, error: rejectedError },
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }),
     supabase.from("submissions").select("id", { count: "exact", head: true }),
@@ -32,6 +33,15 @@ export default async function AdminOverviewPage() {
       .select("id", { count: "exact", head: true })
       .eq("status", "rejected"),
   ]);
+
+  const hasQueryError = Boolean(
+    teamsError ||
+      totalError ||
+      submittedError ||
+      underReviewError ||
+      selectedError ||
+      rejectedError
+  );
 
   const cards = [
     { label: "Registered Teams", value: teamsCount ?? 0 },
@@ -67,6 +77,12 @@ export default async function AdminOverviewPage() {
             </Link>
           )}
         </div>
+
+        {hasQueryError && (
+          <AlertBanner variant="error">
+            Unable to load one or more summary metrics right now. Please refresh to try again.
+          </AlertBanner>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {cards.map((c) => (
