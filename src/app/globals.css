@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+:root {
+  /* Spec §12 palette */
+  --bg-page: #ffffff;
+  --bg-soft: #f6f8fb;
+  --ink-navy: #17243a;
+  --indigo: #4338ca;
+  --idc-violet: #7656d6;
+  --crimson: #b3263e;
+  --muted-text: #667085;
+  --muted-soft: #4b5565;
+  --success: #0f6e4a;
+  --warning: #8a5a0b;
+  --danger: #b42318;
+  --border-subtle: #e2e8f0;
+
+  /* Accessibility additions: >= 3:1 UI border contrast & dark-surface focus ring */
+  --border-strong: #64748b;
+  --focus-ring-light: #e0e7ff;
+}
+
+@theme inline {
+  --color-page: var(--bg-page);
+  --color-soft: var(--bg-soft);
+  --color-ink: var(--ink-navy);
+  --color-indigo: var(--indigo);
+  --color-violet: var(--idc-violet);
+  --color-crimson: var(--crimson);
+  --color-muted: var(--muted-text);
+  --color-muted-soft: var(--muted-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-focus-light: var(--focus-ring-light);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--ink-navy);
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+footer *:focus-visible,
+.surface-dark *:focus-visible {
+  outline: 2px solid var(--focus-ring-light);
+  outline-offset: 2px;
+}
+
+/* Native <progress> styling without inline width CSS */
+.portal-progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--border-subtle);
+}
+
+.portal-progress::-webkit-progress-bar {
+  background-color: var(--border-subtle);
+  border-radius: 9999px;
+}
+
+.portal-progress::-webkit-progress-value {
+  background-color: var(--indigo);
+  border-radius: 9999px;
+  transition: width 150ms ease;
+}
+
+.portal-progress::-moz-progress-bar {
+  background-color: var(--indigo);
+  border-radius: 9999px;
+}
+
+.markdown-prose h1 {
+  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--ink-navy);
+}
+
+.markdown-prose h2 {
+  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--ink-navy);
+}
+
+.markdown-prose h3 {
+  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--ink-navy);
+}
+
+.markdown-prose p {
+  margin-bottom: 0.75rem;
+  line-height: 1.65;
+  color: var(--ink-navy);
+}
+
+.markdown-prose ul,
+.markdown-prose ol {
+  margin-bottom: 0.75rem;
+  padding-left: 1.5rem;
+}
+
+.markdown-prose ul {
+  list-style-type: disc;
+}
+
+.markdown-prose ol {
+  list-style-type: decimal;
+}
+
+.markdown-prose li {
+  margin-bottom: 0.25rem;
+  line-height: 1.6;
+}
+
+.markdown-prose a {
+  color: var(--indigo);
+  text-decoration: underline;
+}
+
+.markdown-prose code {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.875em;
+}
+
+.markdown-prose pre {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.markdown-prose blockquote {
+  border-left: 3px solid var(--idc-violet);
+  padding-left: 1rem;
+  color: var(--muted-soft);
+  margin-bottom: 0.75rem;
+}

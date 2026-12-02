@@ -1,0 +1,27 @@
+import { requireAdminPage } from "@/lib/security/require-admin";
+import { AdminNav } from "@/components/AdminNav";
+import { AdminSettingsClient } from "@/components/AdminSettingsClient";
+
+export default async function AdminSettingsPage() {
+  const { supabase, ctx } = await requireAdminPage({ currentPath: "/admin/settings" });
+  const { data: settings } = await supabase
+    .from("site_settings")
+    .select("key, value")
+    .order("key", { ascending: true });
+
+  return (
+    <div>
+      <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <h1 className="text-2xl font-bold text-[#17243A]">
+          Event Settings & Time Windows
+        </h1>
+        <AdminSettingsClient
+          settings={settings ?? []}
+          isSuperAdmin={ctx.isSuperAdmin}
+          recentlyReauthenticated={ctx.recentlyReauthenticated}
+        />
+      </div>
+    </div>
+  );
+}
