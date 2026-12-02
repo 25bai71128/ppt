@@ -22,48 +22,66 @@ export default async function DomainsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#17243A] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)] sm:text-3xl">
             Challenge Domains
           </h1>
-          <p className="mt-1 text-sm text-[#4B5565]">
+          <p className="mt-1 text-sm text-[var(--muted-soft)]">
             Published hackathon tracks and problem statement areas.
           </p>
         </div>
         <Link
           href="/problem-statements"
-          className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3]"
+          className="rounded-md bg-[var(--indigo)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
         >
           Browse All Problem Statements
         </Link>
       </div>
 
       {!domains || domains.length === 0 ? (
-        <div className="mt-8 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F6F8FB] p-10 text-center">
-          <p className="text-sm font-medium text-[#17243A]">
+        <div className="mt-8 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-10 text-center">
+          <p className="text-sm font-semibold text-[var(--ink-navy)]">
             No domains are published yet.
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted-soft)]">
+            Tracks will appear here as soon as organisers publish them.
           </p>
         </div>
       ) : (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {domains.map((d) => (
-            <Link
-              key={d.id}
-              href={`/problem-statements?domain=${encodeURIComponent(d.slug)}`}
-              className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-6 transition hover:border-[#4338CA]"
-            >
-              <div>
-                <h2 className="text-lg font-bold text-[#17243A]">{d.name}</h2>
-                <p className="mt-2 text-sm text-[#4B5565]">
-                  {d.description || "View published problem statements in this domain."}
-                </p>
-              </div>
-              <p className="mt-4 text-xs font-semibold text-[#4338CA]">
-                {counts.get(d.id) ?? 0} published problem statement(s) →
-              </p>
-            </Link>
-          ))}
+        <div className="mt-8 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-white">
+          {domains.map((d, index) => {
+            const count = counts.get(d.id) ?? 0;
+            const label =
+              count === 1
+                ? "1 published problem statement"
+                : `${count} published problem statements`;
+
+            return (
+              <Link
+                key={d.id}
+                href={`/problem-statements?domain=${encodeURIComponent(d.slug)}`}
+                className="flex flex-col justify-between gap-3 p-5 transition hover:bg-[var(--bg-soft)] sm:flex-row sm:items-center sm:gap-6"
+              >
+                <div className="flex min-w-0 items-start gap-4">
+                  <span className="font-mono mt-0.5 text-xs font-bold text-[var(--crimson)]">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-lg font-bold text-[var(--ink-navy)]">
+                      {d.name}
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--muted-soft)]">
+                      {d.description || "Inspect published problem statements in this domain."}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-semibold text-[var(--indigo)]">
+                  {label} →
+                </span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

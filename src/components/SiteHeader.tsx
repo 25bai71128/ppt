@@ -15,31 +15,39 @@ export async function SiteHeader({ eventName }: { eventName: string }) {
   }
 
   return (
-    <header className="border-b border-[#E2E8F0] bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
+    <header className="border-b border-[var(--border-subtle)] bg-white">
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
+        <div className="min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-[#17243A] hover:opacity-90"
+            className="inline-flex max-w-full flex-col gap-0.5 text-[var(--ink-navy)] hover:opacity-90"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#17243A] px-2.5 py-1 text-xs font-bold tracking-wide text-white">
-              <span>CHANDIGARH UNIVERSITY</span>
-              <span className="text-[#7656D6]" aria-hidden="true">×</span>
-              <span>INDIAN DATA CLUB</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
+              Chandigarh University{" "}
+              <span className="text-[var(--crimson)]" aria-hidden="true">
+                ×
+              </span>{" "}
+              Indian Data Club
             </span>
-            <span className="hidden text-sm font-semibold text-[#17243A] sm:inline">
+            <span className="font-display truncate text-base font-bold leading-tight text-[var(--ink-navy)]">
               {eventName}
             </span>
           </Link>
         </div>
 
-        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-4 text-sm font-medium">
-          <Link href="/domains" className="text-[#17243A] hover:text-[#4338CA]">
+        <nav
+          aria-label="Main navigation"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium"
+        >
+          <Link
+            href="/domains"
+            className="whitespace-nowrap text-[var(--ink-navy)] hover:text-[var(--indigo)]"
+          >
             Domains
           </Link>
           <Link
             href="/problem-statements"
-            className="text-[#17243A] hover:text-[#4338CA]"
+            className="whitespace-nowrap text-[var(--ink-navy)] hover:text-[var(--indigo)]"
           >
             Problem Statements
           </Link>
@@ -47,14 +55,14 @@ export async function SiteHeader({ eventName }: { eventName: string }) {
             <>
               <Link
                 href="/dashboard"
-                className="text-[#4338CA] font-semibold hover:underline"
+                className="whitespace-nowrap font-semibold text-[var(--indigo)] hover:underline"
               >
                 Dashboard
               </Link>
               {hasAdminAccount && (
                 <Link
                   href="/admin"
-                  className="rounded-md border border-[#7656D6] px-2.5 py-1 text-xs font-semibold text-[#7656D6] hover:bg-[#F6F8FB]"
+                  className="whitespace-nowrap rounded-md border border-[var(--idc-violet)] px-2.5 py-1 text-xs font-semibold text-[var(--idc-violet)] hover:bg-[var(--bg-soft)]"
                 >
                   Admin
                 </Link>
@@ -63,12 +71,15 @@ export async function SiteHeader({ eventName }: { eventName: string }) {
             </>
           ) : (
             <>
-              <Link href="/login" className="text-[#17243A] hover:text-[#4338CA]">
+              <Link
+                href="/login"
+                className="whitespace-nowrap text-[var(--ink-navy)] hover:text-[var(--indigo)]"
+              >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="rounded-md bg-[#4338CA] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#3730A3]"
+                className="whitespace-nowrap rounded-md bg-[var(--indigo)] px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-95"
               >
                 Register
               </Link>

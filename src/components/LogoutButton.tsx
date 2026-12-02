@@ -11,9 +11,11 @@ export function LogoutButton() {
     setBusy(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Proceed to login refresh even if network request aborts
+    } finally {
       router.push("/login");
       router.refresh();
-    } finally {
       setBusy(false);
     }
   }
@@ -23,7 +25,7 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={busy}
-      className="rounded-md border border-[#CBD5E1] px-3 py-1 text-xs font-semibold text-[#17243A] hover:bg-[#F6F8FB] disabled:opacity-50"
+      className="whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink-navy)] transition hover:bg-[var(--bg-soft)] disabled:opacity-50"
     >
       {busy ? "Signing out..." : "Sign out"}
     </button>

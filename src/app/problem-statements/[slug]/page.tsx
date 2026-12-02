@@ -3,6 +3,15 @@ import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { renderSafeMarkdown } from "@/lib/security/markdown";
 
+function shiftMarkdownHeadings(html: string): string {
+  // Keep one <h1> on the page for the problem statement title by shifting markdown h1..h5 down one level.
+  return html.replace(
+    /<(\/?)h([1-5])\b([^>]*)>/gi,
+    (_match, slash: string, level: string, attrs: string) =>
+      `<${slash}h${Number(level) + 1}${attrs}>`
+  );
+}
+
 export default async function ProblemStatementDetailPage({
   params,
 }: {
@@ -33,55 +42,82 @@ export default async function ProblemStatementDetailPage({
     notFound();
   }
 
-  const sanitizedHtml = renderSafeMarkdown(ps.body_markdown || "");
+  const sanitizedHtml = shiftMarkdownHeadings(
+    renderSafeMarkdown(ps.body_markdown || "")
+  );
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <Link
         href="/problem-statements"
-        className="text-sm font-semibold text-[#4338CA] hover:underline"
+        className="inline-block text-sm font-semibold text-[var(--indigo)] hover:underline"
       >
         ← Back to Problem Statements
       </Link>
 
-      <article className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <span className="rounded bg-[#EEF2FF] px-2.5 py-1 text-[#4338CA]">
-            {domainObj.name}
-          </span>
-          <span className="rounded bg-[#F6F8FB] px-2.5 py-1 text-[#4B5565]">
-            PS-{ps.ps_number}
-          </span>
-        </div>
+      <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <article className="min-w-0 rounded-lg border border-[var(--border-subtle)] bg-white p-6 sm:p-8 lg:col-span-8">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="rounded border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-[var(--indigo)]">
+              {domainObj.name}
+            </span>
+            <span className="font-mono rounded border border-[var(--border-subtle)] bg-[var(--bg-soft)] px-2.5 py-1 text-[var(--muted-soft)]">
+              PS-{ps.ps_number}
+            </span>
+          </div>
 
-        <h1 className="mt-4 text-2xl font-bold text-[#17243A] sm:text-3xl">
-          {ps.title}
-        </h1>
+          <h1 className="font-display mt-4 text-2xl font-bold text-[var(--ink-navy)] sm:text-3xl">
+            {ps.title}
+          </h1>
 
-        {ps.short_description && (
-          <p className="mt-3 text-base text-[#4B5565]">{ps.short_description}</p>
-        )}
+          {ps.short_description && (
+            <p className="mt-3 text-base leading-relaxed text-[var(--muted-soft)]">
+              {ps.short_description}
+            </p>
+          )}
 
-        <hr className="my-6 border-[#E2E8F0]" />
+          <hr className="my-6 border-[var(--border-subtle)]" />
 
-        <div
-          className="markdown-prose"
-          // Rendered strictly from sanitised Markdown with raw HTML escaped & external images disabled (§10)
-          dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-        />
+          <div
+            className="markdown-prose"
+            // Rendered strictly from sanitised Markdown with raw HTML escaped & external images disabled (§10)
+            dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+          />
+        </article>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#E2E8F0] bg-[#F6F8FB] p-4">
-          <p className="text-sm text-[#4B5565]">
-            Ready to work on this challenge? Select it from your team dashboard.
+        <aside
+          aria-label="Problem statement selection"
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-5 lg:col-span-4"
+        >
+          <h2 className="font-display text-sm font-bold text-[var(--ink-navy)]">
+            Select This Statement
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--muted-soft)]">
+            Team leaders choose and confirm one problem statement from the team dashboard.
+            Selection is final once locked.
           </p>
+          <dl className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-4 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--muted-soft)]">Statement Code</dt>
+              <dd className="font-mono font-semibold text-[var(--ink-navy)]">
+                PS-{ps.ps_number}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[var(--muted-soft)]">Domain</dt>
+              <dd className="font-semibold text-[var(--ink-navy)]">
+                {domainObj.name}
+              </dd>
+            </div>
+          </dl>
           <Link
             href="/dashboard"
-            className="rounded-md bg-[#4338CA] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3730A3]"
+            className="mt-5 block w-full rounded-md bg-[var(--indigo)] px-4 py-2.5 text-center text-sm font-semibold text-white hover:opacity-95"
           >
             Open Team Dashboard
           </Link>
-        </div>
-      </article>
+        </aside>
+      </div>
     </div>
   );
 }

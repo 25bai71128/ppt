@@ -2,31 +2,41 @@ import Link from "next/link";
 
 export function SiteFooter({ eventName }: { eventName: string }) {
   return (
-    <footer className="mt-auto border-t border-[#E2E8F0] bg-[#17243A] text-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div>
-          <p className="font-semibold">{eventName}</p>
-          <p className="mt-1 text-xs text-[#CBD5E1]">
-            Chandigarh University × Indian Data Club · Deadlines shown in Asia/Kolkata (IST)
+    <footer className="surface-dark mt-auto border-t border-[var(--border-subtle)] bg-[var(--ink-navy)] text-white">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm md:flex-row md:items-center md:justify-between sm:px-6">
+        <div className="min-w-0">
+          <p className="font-display font-semibold text-white">{eventName}</p>
+          <p className="mt-1 text-xs text-[#E2E8F0]">
+            Chandigarh University × Indian Data Club · Server deadlines in{" "}
+            <span className="font-mono">Asia/Kolkata (IST)</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-5 text-xs">
-          <Link href="/domains" className="text-[#E2E8F0] hover:text-white underline">
+        <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+          <Link
+            href="/domains"
+            className="whitespace-nowrap text-[#E2E8F0] underline underline-offset-4 hover:text-white"
+          >
             Domains
           </Link>
           <Link
             href="/problem-statements"
-            className="text-[#E2E8F0] hover:text-white underline"
+            className="whitespace-nowrap text-[#E2E8F0] underline underline-offset-4 hover:text-white"
           >
             Problem Statements
           </Link>
-          <Link href="/privacy" className="text-[#E2E8F0] hover:text-white underline">
+          <Link
+            href="/privacy"
+            className="whitespace-nowrap text-[#E2E8F0] underline underline-offset-4 hover:text-white"
+          >
             Privacy Notice
           </Link>
-          <Link href="/terms" className="text-[#E2E8F0] hover:text-white underline">
+          <Link
+            href="/terms"
+            className="whitespace-nowrap text-[#E2E8F0] underline underline-offset-4 hover:text-white"
+          >
             Terms & Eligibility
           </Link>
-        </div>
+        </nav>
       </div>
     </footer>
   );
