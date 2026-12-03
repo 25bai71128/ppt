@@ -12,6 +12,8 @@ import { sanitizeFilename } from "@/lib/uploads/filename";
 import { ClamAvScanError, scanUploadedBuffer } from "@/lib/uploads/clamav";
 import { validateUploadedFile, type SupportedExt } from "@/lib/uploads/validators";
 
+export const maxDuration = 180;
+
 async function removeOrphanPath(storagePath: string): Promise<boolean> {
   try {
     await deleteOrphanObject(storagePath);
