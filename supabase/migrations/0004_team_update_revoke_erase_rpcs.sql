@@ -26,9 +26,8 @@ begin
     raise exception 'registration is closed' using errcode = '42501';
   end if;
 
-  if not exists (
-    select 1 from public.teams where id = p_team_id and leader_user_id = v_uid
-  ) then
+  perform 1 from public.teams where id = p_team_id and leader_user_id = v_uid for update;
+  if not found then
     raise exception 'not found' using errcode = 'P0002';
   end if;
 
