@@ -23,17 +23,28 @@ export async function verifyCaptchaToken(
     formData.set("remoteip", remoteIp);
   }
 
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  let json: { success?: boolean };
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
+      return { ok: false, error: "CAPTCHA verification unavailable" };
+    }
+
+    json = (await res.json()) as { success?: boolean };
+  } catch {
     return { ok: false, error: "CAPTCHA verification unavailable" };
+  } finally {
+    clearTimeout(timeout);
   }
 
-  const json = (await res.json()) as { success?: boolean };
   if (!json.success) {
     return { ok: false, error: "CAPTCHA verification failed" };
   }

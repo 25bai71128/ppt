@@ -21,7 +21,7 @@ export async function downloadSubmissionVersion(
     }
 
     if (res.ok && json.url) {
-      window.open(json.url, "_blank", "noopener,noreferrer");
+      window.location.assign(json.url);
       return { ok: true };
     }
 

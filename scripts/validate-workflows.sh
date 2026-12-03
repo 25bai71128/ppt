@@ -16,15 +16,21 @@ for file in .agent/workflows/*.md; do
     filename=$(basename "$file")
     has_errors=false
     
-    # Check for frontmatter
-    if ! head -1 "$file" | grep -q "^---"; then
-        echo "❌ $filename: Missing frontmatter"
+    content=$(tr -d '\r' < "$file")
+    frontmatter=$(printf '%s\n' "$content" | awk '
+        NR == 1 && $0 == "---" { inside = 1; next }
+        inside && $0 == "---" { closed = 1; exit }
+        inside { print }
+        END { if (!closed) exit 1 }
+    ') || {
+        echo "❌ $filename: Missing or unterminated frontmatter"
         ((error_count++))
         has_errors=true
-    fi
+        frontmatter=""
+    }
     
     # Check for description
-    if ! grep -q "description:" "$file"; then
+    if ! printf '%s\n' "$frontmatter" | grep -q "^description:"; then
         echo "❌ $filename: Missing description in frontmatter"
         ((error_count++))
         has_errors=true

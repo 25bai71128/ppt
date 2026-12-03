@@ -10,22 +10,28 @@ Write-Host " GSD ► VALIDATING WORKFLOWS" -ForegroundColor Cyan
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 Write-Host ""
 
-$workflows = Get-ChildItem ".agent/workflows/*.md"
+try {
+    $workflows = Get-ChildItem ".agent/workflows/*.md" -ErrorAction Stop
+} catch {
+    Write-Host "❌ Unable to enumerate workflows: $_" -ForegroundColor Red
+    exit 1
+}
 
 foreach ($file in $workflows) {
     $WorkflowsChecked++
     $content = Get-Content $file.FullName -Raw
     $hasErrors = $false
     
-    # Check for frontmatter
-    if ($content -notmatch "^---") {
-        Write-Host "❌ $($file.Name): Missing frontmatter" -ForegroundColor Red
+    $frontmatterMatch = [regex]::Match($content, "\A---\r?\n(.*?)\r?\n---(?:\r?\n|\z)", "Singleline")
+    if (-not $frontmatterMatch.Success) {
+        Write-Host "❌ $($file.Name): Missing or unterminated frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true
     }
+    $frontmatter = if ($frontmatterMatch.Success) { $frontmatterMatch.Groups[1].Value } else { "" }
     
     # Check for description
-    if ($content -notmatch "description:") {
+    if ($frontmatter -notmatch "(?m)^description:") {
         Write-Host "❌ $($file.Name): Missing description in frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true

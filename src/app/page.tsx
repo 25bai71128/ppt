@@ -55,7 +55,7 @@ export default async function HomePage() {
             <div className="min-w-0 lg:col-span-7">
               <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--crimson)]" aria-hidden="true" />
-                <span>Chandigarh University × Indian Data Club</span>
+                <span>HACKATHON PORTAL</span>
               </p>
 
               <h1 className="font-display mt-3 text-3xl font-bold tracking-tight text-[var(--ink-navy)] sm:text-4xl">

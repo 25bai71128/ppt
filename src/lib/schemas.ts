@@ -14,6 +14,7 @@ export const registerSchema = z
     email: z.string().trim().email().max(254),
     password: z.string().min(10, "Password must be at least 10 characters").max(200),
     captchaToken: z.string().max(4096).optional(),
+    next: z.string().max(2048).optional(),
   })
   .strict();
 

@@ -1,13 +1,14 @@
 import { requireAdminPage } from "@/lib/security/require-admin";
 import { AdminNav } from "@/components/AdminNav";
 import { AdminPsClient } from "@/components/AdminPsClient";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default async function AdminProblemStatementsPage() {
   const { supabase, ctx } = await requireAdminPage({
     currentPath: "/admin/problem-statements",
   });
 
-  const [{ data: domains }, { data: statements }] = await Promise.all([
+  const [domainsResult, statementsResult] = await Promise.all([
     supabase
       .from("domains")
       .select("id, name")
@@ -19,6 +20,7 @@ export default async function AdminProblemStatementsPage() {
       )
       .order("ps_number", { ascending: true }),
   ]);
+  const loadError = domainsResult.error || statementsResult.error;
 
   return (
     <div>
@@ -27,10 +29,16 @@ export default async function AdminProblemStatementsPage() {
         <h1 className="font-display text-2xl font-bold text-[var(--ink-navy)]">
           Manage Problem Statements
         </h1>
-        <AdminPsClient
-          domains={domains ?? []}
-          statements={statements ?? []}
-        />
+        {loadError ? (
+          <AlertBanner variant="error">
+            Unable to load the problem statement catalog. Please refresh to try again.
+          </AlertBanner>
+        ) : (
+          <AdminPsClient
+            domains={domainsResult.data ?? []}
+            statements={statementsResult.data ?? []}
+          />
+        )}
       </div>
     </div>
   );

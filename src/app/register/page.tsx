@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 
-export default function RegisterPage() {
+function RegisterForm() {
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNextPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,6 +41,7 @@ export default function RegisterPage() {
           email,
           password,
           captchaToken: captchaToken || undefined,
+          next: nextPath,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -85,13 +90,13 @@ export default function RegisterPage() {
             <p>{successMsg}</p>
             <div className="mt-3 flex flex-wrap gap-4">
               <Link
-                href="/verify-email"
+                href={`/verify-email?next=${encodeURIComponent(nextPath)}`}
                 className="font-semibold text-[var(--indigo)] underline"
               >
                 Resend verification email
               </Link>
               <Link
-                href="/login"
+                href={`/login?next=${encodeURIComponent(nextPath)}`}
                 className="font-semibold text-[var(--ink-navy)] underline"
               >
                 Go to sign in
@@ -194,5 +199,19 @@ export default function RegisterPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-3 py-10 text-sm text-[var(--muted-soft)] sm:px-6">
+          Loading registration form...
+        </div>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   );
 }

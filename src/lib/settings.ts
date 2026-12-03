@@ -1,5 +1,9 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+export const PORTAL_BRAND_NAME = "CHAKRAVYUH-27";
+
+const LEGACY_EVENT_NAME = "CU × IDC Innovation Hackathon";
+
 export interface PublicSiteSettings {
   event_name: string;
   event_timezone: string;
@@ -11,7 +15,7 @@ export interface PublicSiteSettings {
 }
 
 const DEFAULT_SETTINGS: PublicSiteSettings = {
-  event_name: "CU × IDC Innovation Hackathon",
+  event_name: PORTAL_BRAND_NAME,
   event_timezone: "Asia/Kolkata",
   event_tagline:
     "Register your 2–4 member team, choose a problem statement, and submit your solution deck.",
@@ -23,20 +27,27 @@ const DEFAULT_SETTINGS: PublicSiteSettings = {
 
 export async function getPublicSettings(): Promise<PublicSiteSettings> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("site_settings")
     .select("key, value")
     .eq("is_public", true);
+
+  if (error) {
+    throw new Error(`Unable to load public settings: ${error.message}`);
+  }
 
   const map = new Map<string, unknown>();
   for (const row of data ?? []) {
     map.set(row.key, row.value);
   }
 
+  const configuredEventName = map.get("event_name");
+
   return {
     event_name:
-      typeof map.get("event_name") === "string"
-        ? (map.get("event_name") as string)
+      typeof configuredEventName === "string" &&
+      configuredEventName !== LEGACY_EVENT_NAME
+        ? configuredEventName
         : DEFAULT_SETTINGS.event_name,
     event_timezone:
       typeof map.get("event_timezone") === "string"
@@ -70,13 +81,21 @@ export async function getWindowStates(): Promise<{
   submissionOpen: boolean;
 }> {
   const supabase = await createServerSupabaseClient();
-  const [{ data: regOpen }, { data: subOpen }] = await Promise.all([
+  const [registrationResult, submissionResult] = await Promise.all([
     supabase.rpc("window_open", { p_kind: "registration" }),
     supabase.rpc("window_open", { p_kind: "submission" }),
   ]);
 
+  if (registrationResult.error || submissionResult.error) {
+    throw new Error(
+      registrationResult.error?.message ||
+        submissionResult.error?.message ||
+        "Unable to determine event window state"
+    );
+  }
+
   return {
-    registrationOpen: Boolean(regOpen),
-    submissionOpen: Boolean(subOpen),
+    registrationOpen: Boolean(registrationResult.data),
+    submissionOpen: Boolean(submissionResult.data),
   };
 }

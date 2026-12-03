@@ -5,6 +5,7 @@ import { AdminNav } from "@/components/AdminNav";
 import { AdminReviewClient } from "@/components/AdminReviewClient";
 import { StatusBadge, type PortalStatus } from "@/components/StatusBadge";
 import { formatIst } from "@/lib/time";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default async function AdminSubmissionDetailPage({
   params,
@@ -16,13 +17,26 @@ export default async function AdminSubmissionDetailPage({
     currentPath: `/admin/submissions/${id}`,
   });
 
-  const { data: sub } = await supabase
+  const { data: sub, error: submissionError } = await supabase
     .from("submissions")
     .select(
       "id, team_id, status, confirmation_code, submitted_at, row_version, teams!inner(id, team_name, selected_ps_id, problem_statements(ps_number, title))"
     )
     .eq("id", id)
     .maybeSingle();
+
+  if (submissionError) {
+    return (
+      <div>
+        <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <AlertBanner variant="error">
+            Unable to load this submission. Please refresh to try again.
+          </AlertBanner>
+        </div>
+      </div>
+    );
+  }
 
   if (!sub) {
     notFound();
@@ -33,8 +47,7 @@ export default async function AdminSubmissionDetailPage({
     ? teamObj.problem_statements[0]
     : teamObj?.problem_statements;
 
-  const [{ data: members }, { data: versions }, { data: activeReview }] =
-    await Promise.all([
+  const [membersResult, versionsResult, reviewResult] = await Promise.all([
       supabase
         .from("team_members")
         .select("full_name, email, is_leader, affiliation")
@@ -54,6 +67,21 @@ export default async function AdminSubmissionDetailPage({
         .is("superseded_at", null)
         .maybeSingle(),
     ]);
+  if (membersResult.error || versionsResult.error || reviewResult.error) {
+    return (
+      <div>
+        <AdminNav isSuperAdmin={ctx.isSuperAdmin} />
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <AlertBanner variant="error">
+            Unable to load complete submission details. Please refresh to try again.
+          </AlertBanner>
+        </div>
+      </div>
+    );
+  }
+  const members = membersResult.data;
+  const versions = versionsResult.data;
+  const activeReview = reviewResult.data;
 
   const teamName = teamObj?.team_name ?? "Team";
 
@@ -134,6 +162,7 @@ export default async function AdminSubmissionDetailPage({
         </section>
 
         <AdminReviewClient
+          key={`${sub.id}:${sub.row_version}`}
           submissionId={sub.id}
           teamId={sub.team_id}
           teamName={teamName}

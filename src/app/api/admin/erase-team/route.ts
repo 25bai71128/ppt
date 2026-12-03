@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { eraseTeamSchema } from "@/lib/schemas";
 import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { requireAdminApi } from "@/lib/security/require-admin";
-import { deleteOrphanObjects } from "@/lib/supabase/service";
+import {
+  deleteOrphanObjects,
+  markStorageCleanupComplete,
+} from "@/lib/supabase/service";
 
 export async function POST(request: Request) {
   const csrfError = verifyCsrfOrigin(request);
@@ -44,8 +47,30 @@ export async function POST(request: Request) {
     .filter(Boolean);
 
   if (storagePaths.length > 0) {
-    await deleteOrphanObjects(storagePaths);
+    const cleanup = await deleteOrphanObjects(storagePaths);
+    if (cleanup.failedPaths.length > 0) {
+      return NextResponse.json(
+        {
+          error: "Team data was erased, but some files could not be deleted and remain queued for cleanup.",
+          deleted_files: cleanup.deletedCount,
+        },
+        { status: 502 }
+      );
+    }
+    try {
+      await markStorageCleanupComplete(cleanup.successfulPaths);
+    } catch (cleanupError) {
+      console.error("[admin/erase-team] Could not update cleanup records.", cleanupError);
+      return NextResponse.json(
+        {
+          error: "Team data was erased and files were deleted, but cleanup records could not be updated.",
+          deleted_files: cleanup.deletedCount,
+        },
+        { status: 502 }
+      );
+    }
+    return NextResponse.json({ ok: true, deleted_files: cleanup.deletedCount });
   }
 
-  return NextResponse.json({ ok: true, deleted_files: storagePaths.length });
+  return NextResponse.json({ ok: true, deleted_files: 0 });
 }

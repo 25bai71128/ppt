@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next") || "/dashboard";
+  const safeNext = sanitizeNextPath(nextParam);
   const callbackError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
@@ -122,14 +124,20 @@ function LoginForm() {
           <Link href="/forgot-password" className="text-[var(--indigo)] underline">
             Forgot password?
           </Link>
-          <Link href="/verify-email" className="text-[var(--indigo)] underline">
+          <Link
+            href={`/verify-email?next=${encodeURIComponent(safeNext)}`}
+            className="text-[var(--indigo)] underline"
+          >
             Resend verification
           </Link>
         </div>
 
         <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-center text-sm text-[var(--muted-soft)]">
           New team leader?{" "}
-          <Link href="/register" className="font-semibold text-[var(--indigo)] underline">
+          <Link
+            href={`/register?next=${encodeURIComponent(safeNext)}`}
+            className="font-semibold text-[var(--indigo)] underline"
+          >
             Create leader account
           </Link>
         </p>

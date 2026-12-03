@@ -1,6 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { LogoutButton } from "@/components/LogoutButton";
+import chakravyuhLogo from "@/components/Chakravyuh27 logo .png";
 
 export async function SiteHeader({ eventName }: { eventName: string }) {
   const supabase = await createServerSupabaseClient();
@@ -20,18 +22,17 @@ export async function SiteHeader({ eventName }: { eventName: string }) {
         <div className="min-w-0">
           <Link
             href="/"
-            className="inline-flex max-w-full flex-col gap-0.5 text-[var(--ink-navy)] hover:opacity-90"
+            className="inline-flex max-w-full items-center rounded-md bg-[var(--ink-navy)] px-2 py-1 hover:opacity-90"
           >
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
-              Chandigarh University{" "}
-              <span className="text-[var(--crimson)]" aria-hidden="true">
-                ×
-              </span>{" "}
-              Indian Data Club
-            </span>
-            <span className="font-display truncate text-base font-bold leading-tight text-[var(--ink-navy)]">
-              {eventName}
-            </span>
+            <Image
+              src={chakravyuhLogo}
+              alt={eventName}
+              width={chakravyuhLogo.width}
+              height={chakravyuhLogo.height}
+              sizes="160px"
+              priority
+              className="h-10 w-auto max-w-full object-contain"
+            />
           </Link>
         </div>
 

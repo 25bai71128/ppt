@@ -18,5 +18,8 @@ export async function POST(request: Request) {
   }
 
   const result = await purgeExpiredOrphanUploads();
-  return NextResponse.json({ ok: true, ...result });
+  return NextResponse.json(
+    { ok: result.failures.length === 0, ...result },
+    { status: result.failures.length === 0 ? 200 : 502 }
+  );
 }

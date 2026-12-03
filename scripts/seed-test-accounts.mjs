@@ -1,26 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { loadEnvConfig } from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 
 const STAGING_HOST = "hdfpskidwrtxfiisverp.supabase.co";
 const ACCOUNTS_PATH = path.resolve(process.cwd(), ".test-accounts.local.json");
-
-function loadEnvLocal() {
-  const envPath = path.resolve(process.cwd(), ".env.local");
-  if (!fs.existsSync(envPath)) {
-    throw new Error(".env.local not found");
-  }
-  const env = {};
-  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
-  }
-  return env;
-}
 
 function makePassword() {
   return `Qa_${crypto.randomBytes(15).toString("base64url")}!9`;
@@ -35,6 +20,13 @@ async function ensureUser(adminClient, role, email) {
   });
 
   if (!error && created.user) {
+    if (role === "admin") {
+      const { error: roleError } = await adminClient.from("admin_users").upsert({
+        user_id: created.user.id,
+        role: "admin",
+      });
+      if (roleError) throw roleError;
+    }
     return { role, user_id: created.user.id, email, password, status: "created" };
   }
 
@@ -55,6 +47,13 @@ async function ensureUser(adminClient, role, email) {
         email_confirm: true,
       });
       if (updErr) throw updErr;
+      if (role === "admin") {
+        const { error: roleError } = await adminClient.from("admin_users").upsert({
+          user_id: match.id,
+          role: "admin",
+        });
+        if (roleError) throw roleError;
+      }
       return { role, user_id: match.id, email, password, status: "updated" };
     }
     if (!listData?.users || listData.users.length < 200) break;
@@ -65,9 +64,9 @@ async function ensureUser(adminClient, role, email) {
 }
 
 async function main() {
-  const env = loadEnvLocal();
-  const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  loadEnvConfig(process.cwd());
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !serviceKey) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in .env.local");

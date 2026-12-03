@@ -30,9 +30,10 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
     if (!siteKey || !containerRef.current) return;
 
     let widgetId: string | undefined;
+    let active = true;
 
     const renderWidget = () => {
-      if (!containerRef.current || !window.turnstile) return;
+      if (!active || !containerRef.current || !window.turnstile) return;
       widgetId = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         callback: (token) => onToken(token),
@@ -46,19 +47,23 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
       const existing = document.querySelector<HTMLScriptElement>(
         'script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]'
       );
+      const script = existing ?? document.createElement("script");
+      script.addEventListener("load", renderWidget);
       if (!existing) {
-        const script = document.createElement("script");
         script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
         script.async = true;
         script.defer = true;
-        script.onload = renderWidget;
         document.head.appendChild(script);
-      } else {
-        existing.addEventListener("load", renderWidget);
       }
     }
 
     return () => {
+      active = false;
+      document
+        .querySelector<HTMLScriptElement>(
+          'script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]'
+        )
+        ?.removeEventListener("load", renderWidget);
       if (widgetId && window.turnstile) {
         window.turnstile.remove(widgetId);
       }

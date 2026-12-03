@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { loginSchema } from "@/lib/schemas";
 import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { enforceRateLimit, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -25,15 +26,27 @@ export async function POST(request: Request) {
   const ip = getClientIp(request);
   const emailLower = parsed.data.email.toLowerCase();
 
-  const rl = await enforceRateLimit(
-    `login:${ip}:${emailLower}`,
-    RATE_LIMITS.login.limit,
-    RATE_LIMITS.login.windowSeconds
-  );
-  if (!rl.allowed) {
+  const identityHash = createHash("sha256").update(emailLower).digest("hex");
+  const [rlIp, rlIdentity] = await Promise.all([
+    enforceRateLimit(
+      `login:ip:${ip}`,
+      RATE_LIMITS.loginIp.limit,
+      RATE_LIMITS.loginIp.windowSeconds
+    ),
+    enforceRateLimit(
+      `login:identity:${identityHash}`,
+      RATE_LIMITS.login.limit,
+      RATE_LIMITS.login.windowSeconds
+    ),
+  ]);
+  if (!rlIp.allowed || !rlIdentity.allowed) {
+    const retry = Math.max(
+      rlIp.retryAfterSeconds,
+      rlIdentity.retryAfterSeconds
+    );
     return NextResponse.json(
       { error: "Too many sign-in attempts. Please wait 15 minutes and complete CAPTCHA." },
-      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      { status: 429, headers: { "Retry-After": String(retry) } }
     );
   }
 

@@ -4,11 +4,26 @@ import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
+  confirmSubmissionTrusted,
   deleteOrphanObject,
   downloadObjectForValidation,
 } from "@/lib/supabase/service";
 import { sanitizeFilename } from "@/lib/uploads/filename";
+import { ClamAvScanError, scanUploadedBuffer } from "@/lib/uploads/clamav";
 import { validateUploadedFile, type SupportedExt } from "@/lib/uploads/validators";
+
+async function removeOrphanPath(storagePath: string): Promise<boolean> {
+  try {
+    await deleteOrphanObject(storagePath);
+    return true;
+  } catch (error) {
+    console.error(
+      "[uploads/confirm] Storage cleanup failed; expired-intent cleanup will retry.",
+      error
+    );
+    return false;
+  }
+}
 
 export async function POST(request: Request) {
   const csrfError = verifyCsrfOrigin(request);
@@ -35,12 +50,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid confirmation payload" }, { status: 400 });
   }
 
-  const { data: team } = await supabase
+  const { data: team, error: teamError } = await supabase
     .from("teams")
     .select("id")
     .eq("leader_user_id", user.id)
     .maybeSingle();
 
+  if (teamError) {
+    return NextResponse.json({ error: "Unable to verify team ownership." }, { status: 500 });
+  }
   if (!team) {
     return NextResponse.json({ error: "Team not found" }, { status: 404 });
   }
@@ -62,7 +80,10 @@ export async function POST(request: Request) {
     { p_intent: parsed.data.intent_id }
   );
 
-  if (intentErr || !intentRows || intentRows.length === 0) {
+  if (intentErr) {
+    return NextResponse.json({ error: "Unable to verify upload intent." }, { status: 500 });
+  }
+  if (!intentRows || intentRows.length === 0) {
     return NextResponse.json({ error: "Upload intent not found" }, { status: 404 });
   }
 
@@ -77,28 +98,29 @@ export async function POST(request: Request) {
 
   // Idempotent retry if already confirmed (§7.6, §8.2)
   if (intent.consumed_at) {
-    const { data: retryRows, error: retryErr } = await supabase.rpc(
-      "confirm_submission",
-      {
-        p_intent: intent.intent_id,
-        p_size: intent.declared_size,
-        p_sha256: "0".repeat(64),
-        p_type: intent.declared_ext,
-        p_filename: sanitizeFilename(parsed.data.filename, intent.declared_ext),
-        p_scan_status: "skipped",
-      }
-    );
+    const { data: retryRows, error: retryErr } = await confirmSubmissionTrusted({
+      userId: user.id,
+      intentId: intent.intent_id,
+      size: intent.declared_size,
+      sha256: "0".repeat(64),
+      type: intent.declared_ext,
+      filename: sanitizeFilename(parsed.data.filename, intent.declared_ext),
+      scanStatus: "pending",
+    });
     if (retryErr || !retryRows || retryRows.length === 0) {
       return NextResponse.json({ error: "Unable to retrieve confirmation" }, { status: 400 });
     }
     return NextResponse.json({ ok: true, submission: retryRows[0] });
   }
 
-  const { data: settingRow } = await supabase
+  const { data: settingRow, error: settingError } = await supabase
     .from("site_settings")
     .select("value")
     .eq("key", "max_file_bytes")
     .maybeSingle();
+  if (settingError) {
+    return NextResponse.json({ error: "Unable to verify upload limits." }, { status: 500 });
+  }
   const maxBytes =
     typeof settingRow?.value === "number" ? settingRow.value : 26214400;
 
@@ -106,15 +128,16 @@ export async function POST(request: Request) {
   try {
     fileBuffer = await downloadObjectForValidation(intent.storage_path, maxBytes);
   } catch (err) {
-    await deleteOrphanObject(intent.storage_path).catch(() => undefined);
+    const cleaned = await removeOrphanPath(intent.storage_path);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
+        error: cleaned
+          ? err instanceof Error
             ? err.message
-            : "Uploaded file could not be retrieved for validation",
+            : "Uploaded file could not be retrieved for validation"
+          : "Uploaded file could not be retrieved, and cleanup is pending. Please retry later.",
       },
-      { status: 400 }
+      { status: cleaned ? 400 : 502 }
     );
   }
 
@@ -124,8 +147,15 @@ export async function POST(request: Request) {
     maxBytes
   );
   if (!validation.ok) {
-    await deleteOrphanObject(intent.storage_path).catch(() => undefined);
-    return NextResponse.json({ error: validation.reason }, { status: 400 });
+    const cleaned = await removeOrphanPath(intent.storage_path);
+    return NextResponse.json(
+      {
+        error: cleaned
+          ? validation.reason
+          : "File validation failed and cleanup is pending. Please retry later.",
+      },
+      { status: cleaned ? 400 : 502 }
+    );
   }
 
   const safeFilename = sanitizeFilename(
@@ -133,25 +163,43 @@ export async function POST(request: Request) {
     validation.detectedType
   );
 
-  // No external ClamAV sidecar is configured in this deployment -> mark 'skipped' (§8.3)
-  const { data: confirmed, error: confirmErr } = await supabase.rpc(
-    "confirm_submission",
-    {
-      p_intent: intent.intent_id,
-      p_size: validation.sizeBytes,
-      p_sha256: validation.sha256,
-      p_type: validation.detectedType,
-      p_filename: safeFilename,
-      p_scan_status: "skipped",
-    }
-  );
+  let scanStatus: "clean" | "flagged" | "skipped";
+  try {
+    scanStatus = await scanUploadedBuffer(fileBuffer);
+  } catch (error) {
+    if (!(error instanceof ClamAvScanError)) throw error;
+    return NextResponse.json(
+      { error: "Antivirus scanning is unavailable. Please try again later." },
+      { status: 503 }
+    );
+  }
+
+  if (scanStatus !== "clean") {
+    const cleaned = await removeOrphanPath(intent.storage_path);
+    return NextResponse.json(
+      {
+        error: cleaned
+          ? "The security scan did not approve this file."
+          : "The security scan did not approve this file, and cleanup is pending.",
+      },
+      { status: cleaned ? 400 : 502 }
+    );
+  }
+
+  const { data: confirmed, error: confirmErr } = await confirmSubmissionTrusted({
+    userId: user.id,
+    intentId: intent.intent_id,
+    size: validation.sizeBytes,
+    sha256: validation.sha256,
+    type: validation.detectedType,
+    filename: safeFilename,
+    scanStatus,
+  });
 
   if (confirmErr || !confirmed || confirmed.length === 0) {
-    await deleteOrphanObject(intent.storage_path).catch(() => undefined);
-    const status = confirmErr?.code === "42501" ? 403 : 400;
     return NextResponse.json(
-      { error: confirmErr?.message || "Submission confirmation failed" },
-      { status }
+      { error: confirmErr?.message || "Submission confirmation failed. Retry confirmation." },
+      { status: confirmErr?.code === "42501" ? 403 : 503 }
     );
   }
 

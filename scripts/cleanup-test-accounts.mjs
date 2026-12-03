@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { loadEnvConfig } from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 
 const STAGING_HOST = "hdfpskidwrtxfiisverp.supabase.co";
@@ -9,22 +10,6 @@ const ALLOWED_TEST_EMAILS = new Set([
   "leader2@example.test",
   "admin-test@example.test",
 ]);
-
-function loadEnvLocal() {
-  const envPath = path.resolve(process.cwd(), ".env.local");
-  if (!fs.existsSync(envPath)) {
-    throw new Error(".env.local not found");
-  }
-  const env = {};
-  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
-  }
-  return env;
-}
 
 async function findTestUsers(adminClient) {
   const matched = [];
@@ -55,64 +40,37 @@ async function cleanupTeamData(adminClient, userId) {
   if (teamErr) throw teamErr;
 
   for (const team of teams ?? []) {
-    const { data: subs } = await adminClient
-      .from("submissions")
-      .select("id")
-      .eq("team_id", team.id);
-    const subIds = (subs ?? []).map((s) => s.id);
-
-    let storagePaths = [];
-    if (subIds.length > 0) {
-      const { data: vers } = await adminClient
-        .from("submission_versions")
-        .select("storage_path")
-        .in("submission_id", subIds);
-      storagePaths = (vers ?? []).map((v) => v.storage_path).filter(Boolean);
-
-      await adminClient.from("reviews").delete().in("submission_id", subIds);
-      await adminClient
-        .from("submissions")
-        .update({ current_version_id: null })
-        .eq("id", subIds[0]);
-
-      if (vers && vers.length > 0) {
-        // Trigger allows deletion only if retention_delete isn't blocking, or call erase_team when possible;
-        // surface exact error if versions_immutable trigger rejects direct delete.
-        const { error: verDelErr } = await adminClient
-          .from("submission_versions")
-          .delete()
-          .in("submission_id", subIds);
-        if (verDelErr) {
-          throw new Error(
-            `submission_versions delete blocked (${verDelErr.message}). Use erase_team RPC or SQL retention_delete for versioned test teams.`
-          );
-        }
-      }
-      await adminClient.from("submissions").delete().eq("team_id", team.id);
-    }
-
-    const { data: intents } = await adminClient
-      .from("upload_intents")
-      .select("storage_path")
-      .eq("team_id", team.id);
-    for (const i of intents ?? []) {
-      if (i.storage_path) storagePaths.push(i.storage_path);
-    }
+    const { data: paths, error: eraseError } = await adminClient.rpc("erase_team", {
+      p_team_id: team.id,
+      p_reason: "Staging test account cleanup",
+    });
+    if (eraseError) throw eraseError;
+    const storagePaths = [
+      ...new Set((paths ?? []).map((row) => row.storage_path).filter(Boolean)),
+    ];
 
     if (storagePaths.length > 0) {
-      await adminClient.storage.from("submissions").remove([...new Set(storagePaths)]);
+      const { error: storageErr } = await adminClient.storage
+        .from("submissions")
+        .remove([...new Set(storagePaths)]);
+      if (storageErr) {
+        throw new Error(
+          `Storage cleanup failed for team ${team.id}; cleanup records were preserved for retry: ${storageErr.message}`
+        );
+      }
+      const { error: markCleanupErr } = await adminClient
+        .from("storage_cleanup_queue")
+        .update({ last_successful_cleanup_at: new Date().toISOString() })
+        .in("storage_path", storagePaths);
+      if (markCleanupErr) throw markCleanupErr;
     }
-
-    await adminClient.from("upload_intents").delete().eq("team_id", team.id);
-    await adminClient.from("submission_overrides").delete().eq("team_id", team.id);
-    await adminClient.from("teams").delete().eq("id", team.id);
   }
 }
 
 async function main() {
-  const env = loadEnvLocal();
-  const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  loadEnvConfig(process.cwd());
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !serviceKey) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in .env.local");
@@ -130,7 +88,11 @@ async function main() {
   const users = await findTestUsers(adminClient);
   for (const user of users) {
     await cleanupTeamData(adminClient, user.id);
-    await adminClient.from("admin_users").delete().eq("user_id", user.id);
+    const { error: adminDeleteError } = await adminClient
+      .from("admin_users")
+      .delete()
+      .eq("user_id", user.id);
+    if (adminDeleteError) throw adminDeleteError;
     const { error: delErr } = await adminClient.auth.admin.deleteUser(user.id);
     if (delErr) throw delErr;
   }

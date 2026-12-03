@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 
-export default function VerifyEmailPage() {
+function VerifyEmailForm() {
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNextPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -20,7 +24,7 @@ export default function VerifyEmailPage() {
       const res = await fetch("/api/auth/resend-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, next: nextPath }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -94,8 +98,11 @@ export default function VerifyEmailPage() {
         </form>
 
         <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-[var(--border-subtle)] pt-4 text-sm">
-          <Link href="/dashboard" className="font-semibold text-[var(--indigo)] underline">
-            Go to dashboard
+          <Link
+            href={`/login?next=${encodeURIComponent(nextPath)}`}
+            className="font-semibold text-[var(--indigo)] underline"
+          >
+            Return to sign in
           </Link>
           <Link href="/login" className="text-[var(--muted-soft)] underline">
             Sign in
@@ -103,5 +110,19 @@ export default function VerifyEmailPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-3 py-10 text-sm text-[var(--muted-soft)] sm:px-6">
+          Loading verification form...
+        </div>
+      }
+    >
+      <VerifyEmailForm />
+    </Suspense>
   );
 }

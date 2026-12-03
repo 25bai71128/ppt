@@ -1,29 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import fs from "fs";
-import path from "path";
+import { loadEnvConfig } from "@next/env";
 
-function loadLocalEnv() {
-  const envPath = path.resolve(process.cwd(), ".env.local");
-  if (!fs.existsSync(envPath)) return;
-  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim();
-    if (!process.env[key]) {
-      process.env[key] = val;
-    }
-  }
-}
-
-loadLocalEnv();
+loadEnvConfig(process.cwd());
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const STAGING_HOST = "hdfpskidwrtxfiisverp.supabase.co";
 
 describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)", () => {
   it("denies anonymous access to restricted tables, RPCs, and private storage bucket", async () => {
@@ -96,6 +80,9 @@ describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)
       );
       return;
     }
+    if (new URL(SUPABASE_URL).host !== STAGING_HOST) {
+      throw new Error("Refusing to run staging RLS tests against a non-staging Supabase host");
+    }
 
     const adminService = createClient(SUPABASE_URL, SERVICE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -106,37 +93,80 @@ describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)
     const emailB = `qa-leader-b-${suffix}@example.com`;
     const password = "QA_Password_123456!";
 
-    const { data: userAData, error: createAErr } = await adminService.auth.admin.createUser({
-      email: emailA,
-      password,
-      email_confirm: true,
-    });
-    expect(createAErr).toBeNull();
-
-    const { data: userBData, error: createBErr } = await adminService.auth.admin.createUser({
-      email: emailB,
-      password,
-      email_confirm: true,
-    });
-    expect(createBErr).toBeNull();
-
-    const userAId = userAData.user!.id;
-    const userBId = userBData.user!.id;
+    let userAId: string | null = null;
+    let userBId: string | null = null;
+    let teamIds: string[] = [];
+    const privateFixturePath = `qa-fixtures/${suffix}/private.pdf`;
+    let privateFixtureQueued = false;
+    let savedRegistrationSettings: Array<{ key: string; value: unknown }> = [];
 
     try {
+      const { data: userAData, error: createAErr } =
+        await adminService.auth.admin.createUser({
+          email: emailA,
+          password,
+          email_confirm: true,
+        });
+      expect(createAErr).toBeNull();
+      expect(userAData.user).not.toBeNull();
+      userAId = userAData.user!.id;
+
+      const { data: userBData, error: createBErr } =
+        await adminService.auth.admin.createUser({
+          email: emailB,
+          password,
+          email_confirm: true,
+        });
+      expect(createBErr).toBeNull();
+      expect(userBData.user).not.toBeNull();
+      userBId = userBData.user!.id;
+
+      const { data: registrationSettings, error: settingsReadError } =
+        await adminService
+          .from("site_settings")
+          .select("key, value")
+          .in("key", ["registration_opens_at", "registration_closes_at"]);
+      expect(settingsReadError).toBeNull();
+      savedRegistrationSettings = registrationSettings ?? [];
+      expect(savedRegistrationSettings).toHaveLength(2);
+      for (const key of ["registration_opens_at", "registration_closes_at"]) {
+        const value =
+          key === "registration_opens_at"
+            ? new Date(Date.now() - 60_000).toISOString()
+            : new Date(Date.now() + 60 * 60_000).toISOString();
+        const { error: settingUpdateError } = await adminService
+          .from("site_settings")
+          .update({ value })
+          .eq("key", key);
+        expect(settingUpdateError).toBeNull();
+      }
+
       const clientA = createClient(SUPABASE_URL, ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       const clientB = createClient(SUPABASE_URL, ANON_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
+      const anonymousClient = createClient(SUPABASE_URL, ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
 
-      await clientA.auth.signInWithPassword({ email: emailA, password });
-      await clientB.auth.signInWithPassword({ email: emailB, password });
+      const { data: sessionA, error: signInAError } =
+        await clientA.auth.signInWithPassword({ email: emailA, password });
+      expect(signInAError).toBeNull();
+      expect(sessionA.user?.id).toBe(userAId);
+      const { data: sessionB, error: signInBError } =
+        await clientB.auth.signInWithPassword({ email: emailB, password });
+      expect(signInBError).toBeNull();
+      expect(sessionB.user?.id).toBe(userBId);
 
       // QA-21: user_metadata role tampering must have zero effect on is_admin()
-      await clientA.auth.updateUser({ data: { role: "admin" } });
-      const { data: isAdminRes } = await clientA.rpc("is_admin");
+      const { error: metadataUpdateError } = await clientA.auth.updateUser({
+        data: { role: "admin" },
+      });
+      expect(metadataUpdateError).toBeNull();
+      const { data: isAdminRes, error: isAdminError } = await clientA.rpc("is_admin");
+      expect(isAdminError).toBeNull();
       expect(isAdminRes).toBe(false);
 
       // QA-22: direct REST INSERT into teams must be denied
@@ -165,11 +195,64 @@ describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)
         )
       );
       const successes = parallelResults.filter((r) => !r.error);
+      teamIds = successes
+        .map((result) => result.data)
+        .filter((id): id is string => typeof id === "string");
       expect(successes.length).toBe(1);
+      expect(
+        parallelResults
+          .filter((result) => result.error)
+          .every((result) => result.error?.code === "23505")
+      ).toBe(true);
 
       // Cross-team isolation: Team B cannot read Team A
       const { data: crossTeams } = await clientB.from("teams").select("*");
       expect(crossTeams?.length ?? 0).toBe(0);
+
+      const teamId = teamIds[0];
+      expect(teamId).toBeTruthy();
+      const { data: eligibilityRows, error: eligibilityReadError } =
+        await adminService
+          .from("team_member_eligibility")
+          .select("declares_girl")
+          .eq("team_id", teamId);
+      expect(eligibilityReadError).toBeNull();
+      expect(eligibilityRows).toHaveLength(2);
+      expect(eligibilityRows?.filter((row) => row.declares_girl)).toHaveLength(1);
+
+      // Private object must remain inaccessible to anonymous storage clients.
+      const { error: queueFixtureError } = await adminService
+        .from("storage_cleanup_queue")
+        .insert({
+          storage_path: privateFixturePath,
+          reason: "staging_rls_fixture",
+        });
+      expect(queueFixtureError).toBeNull();
+        privateFixtureQueued = true;
+      const { error: fixtureUploadError } = await adminService.storage
+        .from("submissions")
+        .upload(privateFixturePath, Buffer.from("%PDF-1.4\n%%EOF"), {
+          contentType: "application/pdf",
+          upsert: false,
+        });
+      expect(fixtureUploadError).toBeNull();
+      const { data: anonymousFile, error: anonymousDownloadError } =
+        await anonymousClient.storage.from("submissions").download(privateFixturePath);
+      expect(anonymousDownloadError !== null || anonymousFile === null).toBe(true);
+
+      // Untrusted clients cannot use the old caller-controlled scan-status RPC.
+      const { error: directConfirmError } = await clientA.rpc(
+        "confirm_submission",
+        {
+          p_intent: "00000000-0000-0000-0000-000000000000",
+          p_size: 1,
+          p_sha256: "0".repeat(64),
+          p_type: "pdf",
+          p_filename: "test.pdf",
+          p_scan_status: "clean",
+        }
+      );
+      expect(directConfirmError?.code).toBe("42501");
 
       // QA-41: Participant cannot call admin RPCs
       const { error: grantErr } = await clientA.rpc("grant_admin", {
@@ -177,15 +260,76 @@ describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)
         p_role: "super_admin",
       });
       expect(grantErr).not.toBeNull();
+      const { error: adminSearchError } = await clientA.rpc(
+        "admin_search_submissions",
+        {
+          p_query: "",
+          p_status: "all",
+          p_page: 1,
+          p_page_size: 50,
+        }
+      );
+      expect(adminSearchError).not.toBeNull();
 
       // QA-42: audit_logs UPDATE/DELETE denied
       const { error: auditDelErr } = await clientA.from("audit_logs").delete().neq("id", 0);
       expect(auditDelErr).not.toBeNull();
     } finally {
-      // Cleanup synthetic QA users and team via service role
-      await adminService.from("teams").delete().eq("leader_user_id", userAId);
-      await adminService.auth.admin.deleteUser(userAId);
-      await adminService.auth.admin.deleteUser(userBId);
+      const cleanupErrors: unknown[] = [];
+      const cleanup = async (operation: () => Promise<unknown>) => {
+        try {
+          await operation();
+        } catch (error) {
+          cleanupErrors.push(error);
+        }
+      };
+
+      for (const teamId of teamIds) {
+        await cleanup(async () => {
+          const { error } = await adminService.rpc("erase_team", {
+            p_team_id: teamId,
+            p_reason: "Staging RLS test cleanup",
+          });
+          if (error) throw error;
+        });
+      }
+      if (privateFixtureQueued) {
+        await cleanup(async () => {
+          const { error } = await adminService.storage
+            .from("submissions")
+            .remove([privateFixturePath]);
+          if (error) throw error;
+          const { error: queueUpdateError } = await adminService
+            .from("storage_cleanup_queue")
+            .update({ last_successful_cleanup_at: new Date().toISOString() })
+            .eq("storage_path", privateFixturePath);
+          if (queueUpdateError) throw queueUpdateError;
+        });
+      }
+      for (const setting of savedRegistrationSettings) {
+        await cleanup(async () => {
+          const { error } = await adminService
+            .from("site_settings")
+            .update({ value: setting.value })
+            .eq("key", setting.key);
+          if (error) throw error;
+        });
+      }
+      if (userAId) {
+        await cleanup(async () => {
+          const { error } = await adminService.auth.admin.deleteUser(userAId!);
+          if (error) throw error;
+        });
+      }
+      if (userBId) {
+        await cleanup(async () => {
+          const { error } = await adminService.auth.admin.deleteUser(userBId!);
+          if (error) throw error;
+        });
+      }
+      if (cleanupErrors.length > 0) {
+        throw new Error(`Staging fixture cleanup failed for ${cleanupErrors.length} operation(s)`);
+      }
     }
   });
 });

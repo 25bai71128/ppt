@@ -4,8 +4,14 @@ import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { enforceRateLimit, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAppBaseUrl } from "@/lib/env";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 
-const resendSchema = z.object({ email: z.string().trim().email().max(254) }).strict();
+const resendSchema = z
+  .object({
+    email: z.string().trim().email().max(254),
+    next: z.string().max(2048).optional(),
+  })
+  .strict();
 
 export async function POST(request: Request) {
   const csrfError = verifyCsrfOrigin(request);
@@ -41,13 +47,21 @@ export async function POST(request: Request) {
 
   const supabase = await createServerSupabaseClient();
   const baseUrl = getAppBaseUrl().replace(/\/$/, "");
-  await supabase.auth.resend({
+  const safeNext = sanitizeNextPath(parsed.data.next);
+  const { error } = await supabase.auth.resend({
     type: "signup",
     email: emailLower,
     options: {
-      emailRedirectTo: `${baseUrl}/auth/callback?next=/verify-email`,
+      emailRedirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
     },
   });
+
+  if (error) {
+    return NextResponse.json(
+      { error: "Unable to send the verification email. Please try again later." },
+      { status: 503 }
+    );
+  }
 
   return NextResponse.json({
     ok: true,

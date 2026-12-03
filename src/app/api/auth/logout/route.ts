@@ -7,6 +7,9 @@ export async function POST(request: Request) {
   if (csrfError) return csrfError;
 
   const supabase = await createServerSupabaseClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    return NextResponse.json({ error: "Unable to end the session." }, { status: 500 });
+  }
   return NextResponse.json({ ok: true });
 }

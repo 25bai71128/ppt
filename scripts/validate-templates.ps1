@@ -10,7 +10,12 @@ Write-Host " GSD ► VALIDATING TEMPLATES" -ForegroundColor Cyan
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 Write-Host ""
 
-$templates = Get-ChildItem ".gsd/templates/*.md"
+try {
+    $templates = Get-ChildItem ".gsd/templates/*.md" -ErrorAction Stop
+} catch {
+    Write-Host "❌ Unable to enumerate templates: $_" -ForegroundColor Red
+    exit 1
+}
 
 foreach ($file in $templates) {
     $TemplatesChecked++

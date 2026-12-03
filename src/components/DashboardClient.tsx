@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -111,15 +111,23 @@ export function DashboardClient(props: DashboardClientProps) {
 
   // Upload State
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<{
+    intentId: string;
+    filename: string;
+  } | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadPhase, setUploadPhase] = useState<
     "idle" | "intent" | "uploading" | "confirming" | "done" | "error"
   >("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [confirmedCard, setConfirmedCard] = useState<SubmissionSummary | null>(
-    submission
-  );
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [optimisticCard, setOptimisticCard] = useState<SubmissionSummary | null>(null);
+  const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
+
+  const confirmedCard =
+    optimisticCard && optimisticCard.version_number > (submission?.version_number ?? 0)
+      ? optimisticCard
+      : submission ?? optimisticCard;
 
   const portalStatus: PortalStatus = (confirmedCard?.status ??
     submission?.status ??
@@ -134,6 +142,7 @@ export function DashboardClient(props: DashboardClientProps) {
 
   function addMember() {
     if (roster.length >= 4) return;
+    setConsentChecked(false);
     setRoster([
       ...roster,
       { full_name: "", email: "", is_leader: false, affiliation: "" },
@@ -142,6 +151,7 @@ export function DashboardClient(props: DashboardClientProps) {
 
   function removeMember(idx: number) {
     if (roster.length <= 2 || idx === 0) return;
+    setConsentChecked(false);
     const next = roster.filter((_, i) => i !== idx);
     setRoster(next);
     if (girlIndex === idx) setGirlIndex(null);
@@ -256,13 +266,67 @@ export function DashboardClient(props: DashboardClientProps) {
         }
       };
       xhr.onerror = () => reject(new Error("Network error during file upload"));
+      xhr.ontimeout = () => reject(new Error("Upload timed out. Please retry."));
+      xhr.timeout = 120_000;
       xhr.send(file);
     });
+  }
+
+  async function confirmUploadedFile(intentId: string, filename: string) {
+    setUploadPhase("confirming");
+    const confirmRes = await fetch("/api/uploads/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ intent_id: intentId, filename }),
+    });
+    const confirmJson = (await confirmRes.json()) as {
+      error?: string;
+      submission?: {
+        confirmation_code: string;
+        version_number: number;
+        submitted_at: string;
+      };
+    };
+    if (!confirmRes.ok || !confirmJson.submission) {
+      if ([400, 403, 404].includes(confirmRes.status)) {
+        setPendingConfirmation(null);
+      }
+      setUploadPhase("error");
+      setUploadError(confirmJson.error || "File validation or confirmation failed.");
+      return;
+    }
+
+    setOptimisticCard({
+      status: "submitted",
+      confirmation_code: confirmJson.submission.confirmation_code,
+      version_number: confirmJson.submission.version_number,
+      submitted_at: confirmJson.submission.submitted_at,
+      original_filename: filename,
+    });
+    setPendingConfirmation(null);
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setUploadPhase("done");
+    router.refresh();
   }
 
   async function handleUpload(e: FormEvent) {
     e.preventDefault();
     setUploadError(null);
+    if (pendingConfirmation) {
+      try {
+        await confirmUploadedFile(
+          pendingConfirmation.intentId,
+          pendingConfirmation.filename
+        );
+      } catch (err) {
+        setUploadPhase("error");
+        setUploadError(
+          err instanceof Error ? err.message : "Confirmation failed. Please retry."
+        );
+      }
+      return;
+    }
     if (!selectedFile) {
       setUploadError("Choose a .pptx or .pdf file first.");
       return;
@@ -311,42 +375,12 @@ export function DashboardClient(props: DashboardClientProps) {
 
       setUploadPhase("uploading");
       await putFileWithProgress(intentJson.signed_url, selectedFile, mime);
-
-      setUploadPhase("confirming");
-      const confirmRes = await fetch("/api/uploads/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          intent_id: intentJson.intent_id,
-          filename: selectedFile.name,
-        }),
-      });
-      const confirmJson = (await confirmRes.json()) as {
-        error?: string;
-        submission?: {
-          confirmation_code: string;
-          version_number: number;
-          submitted_at: string;
-        };
+      const uploadToConfirm = {
+        intentId: intentJson.intent_id,
+        filename: selectedFile.name,
       };
-      if (!confirmRes.ok || !confirmJson.submission) {
-        setUploadPhase("error");
-        setUploadError(
-          confirmJson.error || "File validation or confirmation failed."
-        );
-        return;
-      }
-
-      setConfirmedCard({
-        status: "submitted",
-        confirmation_code: confirmJson.submission.confirmation_code,
-        version_number: confirmJson.submission.version_number,
-        submitted_at: confirmJson.submission.submitted_at,
-        original_filename: selectedFile.name,
-      });
-      setSelectedFile(null);
-      setUploadPhase("done");
-      router.refresh();
+      setPendingConfirmation(uploadToConfirm);
+      await confirmUploadedFile(uploadToConfirm.intentId, uploadToConfirm.filename);
     } catch (err) {
       setUploadPhase("error");
       setUploadError(
@@ -356,14 +390,18 @@ export function DashboardClient(props: DashboardClientProps) {
   }
 
   async function handleDownload(versionId: string) {
-    setDownloadingId(versionId);
+    setDownloadingIds((current) => new Set(current).add(versionId));
     try {
       const result = await downloadSubmissionVersion(versionId);
       if (!result.ok) {
         setUploadError(result.error);
       }
     } finally {
-      setDownloadingId(null);
+      setDownloadingIds((current) => {
+        const next = new Set(current);
+        next.delete(versionId);
+        return next;
+      });
     }
   }
 
@@ -426,7 +464,19 @@ export function DashboardClient(props: DashboardClientProps) {
           {team && !submission && registrationOpen && !editingRoster && (
             <button
               type="button"
-              onClick={() => setEditingRoster(true)}
+              onClick={() => {
+                setRoster(
+                  initialMembers.length >= 2
+                    ? initialMembers
+                    : [
+                        { full_name: "", email: userEmail, is_leader: true, affiliation: "" },
+                        { full_name: "", email: "", is_leader: false, affiliation: "" },
+                      ]
+                );
+                setGirlIndex(null);
+                setConsentChecked(false);
+                setEditingRoster(true);
+              }}
               aria-label={`Edit team roster for ${team.team_name}`}
               className="rounded-md border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
             >
@@ -507,6 +557,7 @@ export function DashboardClient(props: DashboardClientProps) {
           </div>
         ) : (
           <form onSubmit={handleTeamSubmit} className="mt-5 space-y-5">
+            <fieldset disabled={teamBusy} className="space-y-5">
             {!team && (
               <div>
                 <label
@@ -598,6 +649,7 @@ export function DashboardClient(props: DashboardClientProps) {
                           aria-describedby={teamError ? "team-error" : undefined}
                           value={member.full_name}
                           onChange={(e) => {
+                            setConsentChecked(false);
                             const next = [...roster];
                             next[idx] = { ...next[idx], full_name: e.target.value };
                             setRoster(next);
@@ -621,6 +673,7 @@ export function DashboardClient(props: DashboardClientProps) {
                           aria-describedby={teamError ? "team-error" : undefined}
                           value={idx === 0 ? userEmail : member.email}
                           onChange={(e) => {
+                            setConsentChecked(false);
                             const next = [...roster];
                             next[idx] = { ...next[idx], email: e.target.value };
                             setRoster(next);
@@ -642,6 +695,7 @@ export function DashboardClient(props: DashboardClientProps) {
                           maxLength={100}
                           value={member.affiliation}
                           onChange={(e) => {
+                            setConsentChecked(false);
                             const next = [...roster];
                             next[idx] = {
                               ...next[idx],
@@ -660,7 +714,10 @@ export function DashboardClient(props: DashboardClientProps) {
                         type="radio"
                         name="girl-member-declaration"
                         checked={girlIndex === idx}
-                        onChange={() => setGirlIndex(idx)}
+                        onChange={() => {
+                          setConsentChecked(false);
+                          setGirlIndex(idx);
+                        }}
                         className="h-4 w-4 accent-[var(--indigo)]"
                       />
                       <label
@@ -710,12 +767,14 @@ export function DashboardClient(props: DashboardClientProps) {
                 <button
                   type="button"
                   onClick={() => setEditingRoster(false)}
+                  disabled={teamBusy}
                   className="rounded-md border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
                 >
                   Cancel
                 </button>
               )}
             </div>
+            </fieldset>
           </form>
         )}
       </section>
@@ -770,6 +829,7 @@ export function DashboardClient(props: DashboardClientProps) {
               <select
                 id="ps-select"
                 value={selectedPsId}
+                disabled={psBusy}
                 onChange={(e) => setSelectedPsId(e.target.value)}
                 aria-describedby={
                   psError ? "ps-selection-hint ps-error" : "ps-selection-hint"
@@ -886,11 +946,12 @@ export function DashboardClient(props: DashboardClientProps) {
                 id="deck-file"
                 type="file"
                 accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                disabled={!canUpload || uploadBusy}
+                disabled={!canUpload || uploadBusy || Boolean(pendingConfirmation)}
                 aria-describedby={
                   uploadError ? "deck-file-rules upload-error" : "deck-file-rules"
                 }
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                ref={fileInputRef}
                 className="sr-only"
               />
             </label>
@@ -918,11 +979,15 @@ export function DashboardClient(props: DashboardClientProps) {
 
           <button
             type="submit"
-            disabled={!canUpload || !selectedFile || uploadBusy}
+            disabled={
+              !canUpload || (!selectedFile && !pendingConfirmation) || uploadBusy
+            }
             className="rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
           >
-            {uploadPhase === "error"
-              ? "Retry Upload"
+            {pendingConfirmation
+              ? "Retry Confirmation"
+              : uploadPhase === "error"
+                ? "Retry Upload"
               : submission
                 ? "Upload Replacement Version"
                 : "Upload Submission"}
@@ -985,13 +1050,13 @@ export function DashboardClient(props: DashboardClientProps) {
                         <button
                           type="button"
                           onClick={() => handleDownload(v.version_id)}
-                          disabled={downloadingId === v.version_id}
+                          disabled={downloadingIds.has(v.version_id)}
                           aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
                           className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
                         >
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
-                            {downloadingId === v.version_id
+                            {downloadingIds.has(v.version_id)
                               ? "Preparing..."
                               : "Download"}
                           </span>

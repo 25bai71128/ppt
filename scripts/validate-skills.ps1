@@ -10,7 +10,12 @@ Write-Host " GSD ► VALIDATING SKILLS" -ForegroundColor Cyan
 Write-Host "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor Cyan
 Write-Host ""
 
-$skills = Get-ChildItem ".agents/skills" -Directory
+try {
+    $skills = Get-ChildItem ".agents/skills" -Directory -ErrorAction Stop
+} catch {
+    Write-Host "❌ Unable to enumerate skills: $_" -ForegroundColor Red
+    exit 1
+}
 
 foreach ($skill in $skills) {
     $SkillsChecked++
@@ -25,23 +30,23 @@ foreach ($skill in $skills) {
     }
     
     $content = Get-Content $skillFile -Raw
-    
-    # Check for frontmatter
-    if ($content -notmatch "^---") {
-        Write-Host "❌ $($skill.Name): Missing frontmatter" -ForegroundColor Red
+    $frontmatterMatch = [regex]::Match($content, "\A---\r?\n(.*?)\r?\n---(?:\r?\n|\z)", "Singleline")
+    if (-not $frontmatterMatch.Success) {
+        Write-Host "❌ $($skill.Name): Missing or unterminated frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true
     }
+    $frontmatter = if ($frontmatterMatch.Success) { $frontmatterMatch.Groups[1].Value } else { "" }
     
     # Check for name field
-    if ($content -notmatch "name:") {
+    if ($frontmatter -notmatch "(?m)^name:") {
         Write-Host "❌ $($skill.Name): Missing name in frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true
     }
     
     # Check for description field
-    if ($content -notmatch "description:") {
+    if ($frontmatter -notmatch "(?m)^description:") {
         Write-Host "❌ $($skill.Name): Missing description in frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true

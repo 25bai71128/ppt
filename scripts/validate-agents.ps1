@@ -14,25 +14,31 @@ if (-not (Test-Path ".agents/agents")) {
     exit 1
 }
 
-$agents = Get-ChildItem ".agents/agents" -Filter "*.md" -File
+try {
+    $agents = Get-ChildItem ".agents/agents" -Filter "*.md" -File -ErrorAction Stop
+} catch {
+    Write-Host "❌ Unable to enumerate subagent definitions: $_" -ForegroundColor Red
+    exit 1
+}
 
 foreach ($agent in $agents) {
     $AgentsChecked++
     $agentName = [System.IO.Path]::GetFileNameWithoutExtension($agent.Name)
     $hasErrors = $false
 
-    $content = Get-Content $agent.FullName -Raw
+    $content = (Get-Content $agent.FullName -Raw).Replace("`r`n", "`n")
 
-    # Check for frontmatter
-    if ($content -notmatch "^---") {
-        Write-Host "❌ ${agentName}: Missing frontmatter" -ForegroundColor Red
+    $frontmatterMatch = [regex]::Match($content, "\A---\n(.*?)\n---(?:\n|\z)", "Singleline")
+    if (-not $frontmatterMatch.Success) {
+        Write-Host "❌ ${agentName}: Missing or unterminated frontmatter" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true
     }
+    $frontmatter = if ($frontmatterMatch.Success) { $frontmatterMatch.Groups[1].Value } else { "" }
 
     # Check required fields
     foreach ($field in @("name", "description", "subagent")) {
-        if ($content -notmatch "(?m)^${field}:") {
+        if ($frontmatter -notmatch "(?m)^${field}:") {
             Write-Host "❌ ${agentName}: Missing $field in frontmatter" -ForegroundColor Red
             $ErrorCount++
             $hasErrors = $true
@@ -40,7 +46,7 @@ foreach ($agent in $agents) {
     }
 
     # name must match filename (invoke_subagent targets the name field)
-    if ($content -match "(?m)^name:\s*(.+?)\s*$") {
+    if ($frontmatter -match "(?m)^name:\s*(.+?)\s*$") {
         $declaredName = $Matches[1]
         if ($declaredName -ne $agentName) {
             Write-Host "❌ ${agentName}: name '$declaredName' does not match filename" -ForegroundColor Red
@@ -50,7 +56,7 @@ foreach ($agent in $agents) {
     }
 
     # subagent must be true
-    if ($content -notmatch "(?m)^subagent:\s*true") {
+    if ($frontmatter -cnotmatch "(?m)^subagent:[ \t]*true[ \t]*$") {
         Write-Host "❌ ${agentName}: subagent must be true" -ForegroundColor Red
         $ErrorCount++
         $hasErrors = $true
@@ -68,7 +74,7 @@ foreach ($agent in $agents) {
 
     # tools: must be declared - the field defaults to an empty list, it does NOT inherit
     $declaredTools = @()
-    if ($content -match "(?ms)^tools:[ \t]*\r?\n((?:[ \t]+-[ \t]*\S+[ \t]*\r?\n)+)") {
+    if ($frontmatter -match "(?ms)^tools:[ \t]*\n((?:[ \t]+-[ \t]*\S+[ \t]*\n)+)") {
         $declaredTools = @([regex]::Matches($Matches[1], "(?m)^[ \t]*-[ \t]*(\S+)") |
             ForEach-Object { $_.Groups[1].Value })
     }

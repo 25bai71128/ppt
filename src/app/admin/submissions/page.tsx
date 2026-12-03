@@ -7,48 +7,60 @@ import { formatIst } from "@/lib/time";
 
 const PAGE_SIZE = 50;
 
+type SubmissionSearchRow = {
+  id: string;
+  status: string;
+  confirmation_code: string;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  team_name: string;
+  ps_number: number | null;
+  ps_title: string | null;
+  total_count: number | string;
+};
+
 export default async function AdminSubmissionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    status?: string | string[];
+    page?: string | string[];
+  }>;
 }) {
-  const { q = "", status = "all", page: pageParam = "1" } = await searchParams;
+  const params = await searchParams;
+  const q = Array.isArray(params.q) ? params.q[0] ?? "" : params.q ?? "";
+  const status = Array.isArray(params.status)
+    ? params.status[0] ?? "all"
+    : params.status ?? "all";
+  const pageParam = Array.isArray(params.page)
+    ? params.page[0] ?? "1"
+    : params.page ?? "1";
   const { supabase, ctx } = await requireAdminPage({
     currentPath: "/admin/submissions",
   });
 
-  const page = Math.max(1, Number.parseInt(pageParam, 10) || 1);
-  const from = (page - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
-
-  let query = supabase
-    .from("submissions")
-    .select(
-      "id, status, confirmation_code, submitted_at, reviewed_at, teams!inner(id, team_name, problem_statements(ps_number, title))",
-      { count: "exact" }
-    )
-    .order("submitted_at", { ascending: false, nullsFirst: false })
-    .range(from, to);
-
-  if (
+  const page = Math.max(1, Math.min(100000, Number.parseInt(pageParam, 10) || 1));
+  const trimmedQ = q.trim();
+  const statusFilter =
     status === "submitted" ||
     status === "under_review" ||
     status === "selected" ||
     status === "rejected"
-  ) {
-    query = query.eq("status", status);
-  }
-
-  const trimmedQ = q.trim();
-  if (trimmedQ) {
-    // Search by confirmation_code or team_name (server-side)
-    query = query.or(
-      `confirmation_code.ilike.%${trimmedQ}%,teams.team_name.ilike.%${trimmedQ}%`
-    );
-  }
-
-  const { data: rows, count, error: submissionsError } = await query;
-  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+      ? status
+      : "all";
+  const { data: searchRows, error: submissionsError } = await supabase.rpc(
+    "admin_search_submissions",
+    {
+      p_query: trimmedQ,
+      p_status: statusFilter,
+      p_page: page,
+      p_page_size: PAGE_SIZE,
+    }
+  );
+  const rows = searchRows as SubmissionSearchRow[] | null;
+  const count = Number(rows?.[0]?.total_count ?? 0);
+  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
   return (
     <div>
@@ -60,7 +72,7 @@ export default async function AdminSubmissionsPage({
               Submissions
             </h1>
             <p className="mt-1 text-xs text-[var(--muted-soft)]">
-              Showing {rows?.length ?? 0} of {count ?? 0} submissions ({PAGE_SIZE} per
+              Showing {rows?.length ?? 0} of {count} submissions ({PAGE_SIZE} per
               page). Eligibility data is never displayed.
             </p>
           </div>
@@ -152,20 +164,18 @@ export default async function AdminSubmissionsPage({
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {rows.map((row) => {
-                  const teamObj = Array.isArray(row.teams) ? row.teams[0] : row.teams;
-                  const psObj = Array.isArray(teamObj?.problem_statements)
-                    ? teamObj.problem_statements[0]
-                    : teamObj?.problem_statements;
                   return (
                     <tr key={row.id} className="hover:bg-[var(--bg-soft)]">
                       <td className="px-4 py-3 font-semibold text-[var(--ink-navy)]">
-                        {teamObj?.team_name}
+                        {row.team_name}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
                         {row.confirmation_code}
                       </td>
                       <td className="px-4 py-3 text-xs text-[var(--muted-soft)]">
-                        {psObj ? `PS-${psObj.ps_number}: ${psObj.title}` : "—"}
+                        {row.ps_number
+                          ? `PS-${row.ps_number}: ${row.ps_title}`
+                          : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={row.status as PortalStatus} />

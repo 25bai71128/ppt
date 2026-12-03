@@ -132,7 +132,12 @@ export function AdminSettingsClient({
       )}
 
       {Object.keys(values).map((key) => {
-        const disabled = superOnlyKeys.has(key) && !isSuperAdmin;
+        const requiresReauth =
+          superOnlyKeys.has(key) && isSuperAdmin && !recentlyReauthenticated;
+        const disabled =
+          (superOnlyKeys.has(key) && !isSuperAdmin) ||
+          requiresReauth ||
+          busyKey !== null;
         const meta = SETTING_META[key] ?? { label: key };
         const inputId = `setting-${key}`;
         const hintId = meta.hint ? `setting-hint-${key}` : undefined;
@@ -190,7 +195,7 @@ export function AdminSettingsClient({
             </div>
             <button
               type="submit"
-              disabled={disabled || busyKey === key}
+              disabled={disabled}
               className="w-full rounded-md bg-[var(--indigo)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 sm:w-auto"
             >
               {busyKey === key ? "Saving..." : "Save"}

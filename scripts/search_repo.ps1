@@ -27,17 +27,20 @@ $rgAvailable = Get-Command rg -ErrorAction SilentlyContinue
 if ($rgAvailable) {
     Write-Host "# Using ripgrep" -ForegroundColor Gray
     
-    $rgArgs = @($Pattern, $Path, "--color=always")
+    $rgArgs = @("--color=always")
     
     if ($FileType) {
         $rgArgs += "--type"
-        $rgArgs += $FileType
+        $rgArgs += if ($FileType -eq "rs") { "rust" } else { $FileType }
     }
     
     if ($CaseSensitive) {
         $rgArgs += "--case-sensitive"
+    } else {
+        $rgArgs += "--ignore-case"
     }
     
+    $rgArgs += @("-e", $Pattern, "--", $Path)
     & rg @rgArgs
     exit $LASTEXITCODE
 }
@@ -45,31 +48,32 @@ if ($rgAvailable) {
 # Fall back to Select-String
 Write-Host "# Using Select-String (install ripgrep for better performance)" -ForegroundColor Gray
 
-$searchParams = @{
-    Pattern = $Pattern
-    Path    = $Path
-}
-
 # Build file filter
 if ($FileType) {
-    $searchParams.Include = "*.$FileType"
-}
-
-if (-not $CaseSensitive) {
-    $searchParams.CaseSensitive = $false
-}
-
-# Handle directory vs file
-if (Test-Path $Path -PathType Container) {
-    $searchParams.Path = Join-Path $Path "*"
-    $searchParams.Recurse = $true
+    $extensions = switch ($FileType.ToLowerInvariant()) {
+        "ts" { @(".ts", ".tsx", ".cts", ".mts") }
+        "js" { @(".js", ".jsx", ".cjs", ".mjs", ".vue") }
+        "py" { @(".py", ".pyi") }
+        "go" { @(".go") }
+        "rs" { @(".rs") }
+        "rust" { @(".rs") }
+        "md" { @(".markdown", ".md", ".mdown", ".mdwn", ".mdx", ".mkd", ".mkdn") }
+        "markdown" { @(".markdown", ".md", ".mdown", ".mdwn", ".mdx", ".mkd", ".mkdn") }
+        default { @(".$($FileType.ToLowerInvariant())") }
+    }
 }
 
 try {
-    $results = Get-ChildItem -Path $Path -Recurse -File -ErrorAction SilentlyContinue |
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        $files = Get-Item -LiteralPath $Path -ErrorAction Stop
+    } else {
+        $files = Get-ChildItem -LiteralPath $Path -Recurse -File -ErrorAction Stop
+    }
+
+    $results = $files |
     Where-Object { 
         if ($FileType) { 
-            $_.Extension -eq ".$FileType" 
+            $_.Extension.ToLowerInvariant() -in $extensions
         }
         else { 
             $true 

@@ -23,22 +23,28 @@ for skill_dir in .agents/skills/*/; do
         continue
     fi
     
-    # Check for frontmatter
-    if ! head -1 "$skill_file" | grep -q "^---"; then
-        echo "❌ $skill_name: Missing frontmatter"
+    content=$(tr -d '\r' < "$skill_file")
+    frontmatter=$(printf '%s\n' "$content" | awk '
+        NR == 1 && $0 == "---" { inside = 1; next }
+        inside && $0 == "---" { closed = 1; exit }
+        inside { print }
+        END { if (!closed) exit 1 }
+    ') || {
+        echo "❌ $skill_name: Missing or unterminated frontmatter"
         ((error_count++))
         has_errors=true
-    fi
+        frontmatter=""
+    }
     
     # Check for name field
-    if ! grep -q "name:" "$skill_file"; then
+    if ! printf '%s\n' "$frontmatter" | grep -q "^name:"; then
         echo "❌ $skill_name: Missing name in frontmatter"
         ((error_count++))
         has_errors=true
     fi
     
     # Check for description field
-    if ! grep -q "description:" "$skill_file"; then
+    if ! printf '%s\n' "$frontmatter" | grep -q "^description:"; then
         echo "❌ $skill_name: Missing description in frontmatter"
         ((error_count++))
         has_errors=true

@@ -5,9 +5,10 @@ export interface DecisionExportRow {
 }
 
 export function csvCell(value: string): string {
-  let s = value.normalize("NFKC").replace(/\u0000/g, "");
+  let s = value.replace(/\u0000/g, "");
+  const normalized = s.normalize("NFKC");
   // Neutralise spreadsheet formulas, including after leading whitespace, tab or CR
-  if (/^[\t\r\n ]*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) {
+  if (/^[\t\r\n ]*[=+\-@]/.test(normalized) || /^[\t\r]/.test(normalized)) {
     s = "'" + s;
   }
   return '"' + s.replace(/"/g, '""') + '"';

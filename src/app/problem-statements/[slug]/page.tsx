@@ -24,7 +24,7 @@ export default async function ProblemStatementDetailPage({
   }
 
   const supabase = await createServerSupabaseClient();
-  const { data: ps } = await supabase
+  const { data: ps, error } = await supabase
     .from("problem_statements")
     .select(
       "id, ps_number, slug, title, short_description, body_markdown, published_at, domains!inner(name, slug, status)"
@@ -32,6 +32,10 @@ export default async function ProblemStatementDetailPage({
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
+
+  if (error) {
+    throw new Error(`Unable to load problem statement: ${error.message}`);
+  }
 
   if (!ps) {
     notFound();

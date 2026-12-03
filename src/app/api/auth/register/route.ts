@@ -5,6 +5,7 @@ import { enforceRateLimit, getClientIp, RATE_LIMITS } from "@/lib/security/rate-
 import { verifyCaptchaToken } from "@/lib/security/captcha";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAppBaseUrl } from "@/lib/env";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 
 export async function POST(request: Request) {
   const csrfError = verifyCsrfOrigin(request);
@@ -45,11 +46,12 @@ export async function POST(request: Request) {
 
   const supabase = await createServerSupabaseClient();
   const baseUrl = getAppBaseUrl().replace(/\/$/, "");
+  const safeNext = sanitizeNextPath(parsed.data.next);
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email.toLowerCase(),
     password: parsed.data.password,
     options: {
-      emailRedirectTo: `${baseUrl}/auth/callback?next=/verify-email`,
+      emailRedirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
     },
   });
 
@@ -61,6 +63,22 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const message = error.message.toLowerCase();
+    if (
+      message.includes("already registered") ||
+      message.includes("user_exists") ||
+      message.includes("already been registered")
+    ) {
+      return NextResponse.json({
+        ok: true,
+        message:
+          "If your email is eligible, a verification link has been sent. Please verify your email before creating a team.",
+      });
+    }
+    return NextResponse.json(
+      { error: "Unable to complete registration right now. Please try again later." },
+      { status: 503 }
+    );
   }
 
   return NextResponse.json({

@@ -114,6 +114,7 @@ export function AdminPsClient({
         onSubmit={handleSubmit}
         className="space-y-4 rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6"
       >
+        <fieldset disabled={busy} className="space-y-4">
         <h2
           ref={formHeadingRef}
           tabIndex={-1}
@@ -281,12 +282,14 @@ export function AdminPsClient({
             <button
               type="button"
               onClick={resetForm}
+              disabled={busy}
               className="rounded-md border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-soft)]"
             >
               Cancel
             </button>
           )}
         </div>
+        </fieldset>
       </form>
 
       {statements.length === 0 ? (
@@ -338,6 +341,7 @@ export function AdminPsClient({
                     <button
                       type="button"
                       onClick={() => startEdit(ps)}
+                      disabled={busy}
                       aria-label={`Edit PS-${ps.ps_number}: ${ps.title}`}
                       className="font-semibold text-[var(--indigo)] hover:underline"
                     >

@@ -11,9 +11,16 @@
 set -e
 
 PATTERN="${1:-}"
-SEARCH_PATH="${2:-.}"
-shift 2 2>/dev/null || true
-EXTRA_ARGS="$@"
+if [[ $# -gt 0 ]]; then
+    shift
+fi
+
+SEARCH_PATH="."
+if [[ $# -gt 0 && "$1" != -* ]]; then
+    SEARCH_PATH="$1"
+    shift
+fi
+EXTRA_ARGS=("$@")
 
 if [[ -z "$PATTERN" ]]; then
     echo "Usage: search_repo.sh <pattern> [path] [options]"
@@ -28,31 +35,75 @@ fi
 # Try ripgrep first (fastest)
 if command -v rg &> /dev/null; then
     echo "# Using ripgrep" >&2
-    rg "$PATTERN" "$SEARCH_PATH" $EXTRA_ARGS --color=always
+    RG_ARGS=()
+    index=0
+    while [[ $index -lt ${#EXTRA_ARGS[@]} ]]; do
+        if [[ "${EXTRA_ARGS[$index]}" == "--type" &&
+              $((index + 1)) -lt ${#EXTRA_ARGS[@]} &&
+              "${EXTRA_ARGS[$((index + 1))]}" == "rs" ]]; then
+            RG_ARGS+=("--type" "rust")
+            index=$((index + 2))
+        else
+            RG_ARGS+=("${EXTRA_ARGS[$index]}")
+            index=$((index + 1))
+        fi
+    done
+    rg --color=always "${RG_ARGS[@]}" -e "$PATTERN" -- "$SEARCH_PATH"
     exit $?
 fi
 
 # Fall back to grep
 echo "# Using grep (install ripgrep for better performance)" >&2
 
+# The fallback uses POSIX extended regular expressions, not PCRE2. Do not rely on
+# lookarounds, named groups, or PCRE escapes such as \d and \w.
 # Convert common rg options to grep options
-GREP_ARGS=""
-for arg in $EXTRA_ARGS; do
+GREP_ARGS=(-E)
+while [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; do
+    arg="${EXTRA_ARGS[0]}"
+    EXTRA_ARGS=("${EXTRA_ARGS[@]:1}")
     case "$arg" in
         --type)
-            # Next argument is the type, skip both
+            type="${EXTRA_ARGS[0]:-}"
+            if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
+                EXTRA_ARGS=("${EXTRA_ARGS[@]:1}")
+            fi
+            case "$type" in
+                ts) extensions=("ts" "tsx" "cts" "mts") ;;
+                js) extensions=("js" "jsx" "cjs" "mjs" "vue") ;;
+                py) extensions=("py" "pyi") ;;
+                go) extensions=("go") ;;
+                rs|rust) extensions=("rs") ;;
+                md|markdown) extensions=("markdown" "md" "mdown" "mdwn" "mdx" "mkd" "mkdn") ;;
+                *)
+                    echo "Unsupported --type value for grep fallback: $type" >&2
+                    exit 2
+                    ;;
+            esac
+            for ext in "${extensions[@]}"; do
+                GREP_ARGS+=("--include=*.${ext}")
+            done
             ;;
-        ts|js|py|go|rs|md)
-            GREP_ARGS="$GREP_ARGS --include=*.$arg"
+        --glob)
+            glob="${EXTRA_ARGS[0]:-}"
+            if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
+                EXTRA_ARGS=("${EXTRA_ARGS[@]:1}")
+            fi
+            GREP_ARGS+=("--include=${glob}")
             ;;
         *)
-            # Pass through other arguments
-            GREP_ARGS="$GREP_ARGS $arg"
+            GREP_ARGS+=("$arg")
             ;;
     esac
 done
 
-grep -rn "$PATTERN" "$SEARCH_PATH" $GREP_ARGS --color=always 2>/dev/null || {
+if grep -rnE --color=always "${GREP_ARGS[@]}" -e "$PATTERN" -- "$SEARCH_PATH"; then
+    exit 0
+else
+    status=$?
+    if [[ $status -eq 1 ]]; then
     echo "No matches found for: $PATTERN"
     exit 0
-}
+    fi
+    exit "$status"
+fi

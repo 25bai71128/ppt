@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Download, Eye } from "lucide-react";
 import type { PortalStatus } from "@/components/StatusBadge";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { AdminSubmissionPreview } from "@/components/AdminSubmissionPreview";
 import { downloadSubmissionVersion } from "@/lib/client/download";
 import { formatBytes, formatIst } from "@/lib/time";
 
@@ -52,7 +53,8 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
+  const [previewVersion, setPreviewVersion] = useState<VersionItem | null>(null);
 
   // Super Admin override state
   const [overrideHours, setOverrideHours] = useState(24);
@@ -122,7 +124,7 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
   }
 
   async function handleDownload(versionId: string) {
-    setDownloadingId(versionId);
+    setDownloadingIds((current) => new Set(current).add(versionId));
     setError(null);
     try {
       const result = await downloadSubmissionVersion(versionId);
@@ -130,7 +132,11 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
         setError(result.error);
       }
     } finally {
-      setDownloadingId(null);
+      setDownloadingIds((current) => {
+        const next = new Set(current);
+        next.delete(versionId);
+        return next;
+      });
     }
   }
 
@@ -245,7 +251,7 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                       Uploaded
                     </th>
                     <th scope="col" className="px-4 py-2.5 text-right">
-                      Download
+                      File
                     </th>
                   </tr>
                 </thead>
@@ -255,6 +261,11 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                       <td className="px-4 py-2.5 font-mono">v{v.version_number}</td>
                       <td className="max-w-xs break-all px-4 py-2.5 text-[var(--ink-navy)]">
                         {v.original_filename}
+                        {v.scan_status !== "clean" && (
+                          <span className="mt-1 block text-xs text-[var(--muted-soft)]">
+                            Preview requires a clean security scan.
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 font-mono text-xs text-[var(--muted-soft)]">
                         {formatBytes(v.size_bytes)}
@@ -266,7 +277,13 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                             <span>Unscanned ({v.scan_status})</span>
                           </span>
                         ) : (
-                          <span className="text-xs font-semibold text-[var(--success)]">
+                          <span
+                            className={`text-xs font-semibold ${
+                              v.scan_status === "clean"
+                                ? "text-[var(--success)]"
+                                : "text-[var(--danger)]"
+                            }`}
+                          >
                             {v.scan_status}
                           </span>
                         )}
@@ -275,18 +292,58 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                         {formatIst(v.uploaded_at)}
                       </td>
                       <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(v.id)}
-                          disabled={downloadingId === v.id}
-                          aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {downloadingId === v.id ? "Preparing..." : "Download"}
-                          </span>
-                        </button>
+                        <div className="inline-flex flex-wrap justify-end gap-2">
+                          {(v.detected_type === "pptx" ||
+                            v.detected_type === "pdf") && (
+                            <button
+                              type="button"
+                              disabled={v.scan_status !== "clean"}
+                              onClick={() =>
+                                setPreviewVersion((current) =>
+                                  current?.id === v.id ? null : v
+                                )
+                              }
+                              aria-expanded={previewVersion?.id === v.id}
+                              aria-controls={
+                                previewVersion?.id === v.id
+                                  ? "admin-submission-preview"
+                                  : undefined
+                              }
+                              aria-label={`${
+                                v.scan_status === "clean" &&
+                                previewVersion?.id === v.id
+                                  ? "Close"
+                                  : "Preview"
+                              } version ${v.version_number}: ${v.original_filename}`}
+                              title={
+                                v.scan_status === "clean"
+                                  ? "Preview this file"
+                                  : "Preview requires a clean security scan"
+                              }
+                              className="inline-flex items-center gap-1 rounded border border-[var(--indigo)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {v.scan_status === "clean" &&
+                                previewVersion?.id === v.id
+                                  ? "Close preview"
+                                  : "Preview"}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(v.id)}
+                            disabled={downloadingIds.has(v.id)}
+                            aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {downloadingIds.has(v.id) ? "Preparing..." : "Download"}
+                            </span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -294,9 +351,22 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
               </table>
             </div>
             <p className="mt-2 text-xs text-[var(--warning)]">
-              Warning: Files marked Unscanned should be opened only in a sandboxed viewer
-              or on a managed device.
+              Files can be previewed only after a clean security scan. Unscanned or flagged
+              files cannot be opened in the preview viewer.
             </p>
+            {previewVersion && (
+              <AdminSubmissionPreview
+                key={previewVersion.id}
+                id="admin-submission-preview"
+                versionId={previewVersion.id}
+                filename={previewVersion.original_filename}
+                versionNumber={previewVersion.version_number}
+                fileType={
+                  previewVersion.detected_type === "pdf" ? "pdf" : "pptx"
+                }
+                onClose={() => setPreviewVersion(null)}
+              />
+            )}
           </>
         )}
       </section>

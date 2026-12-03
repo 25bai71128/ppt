@@ -4,8 +4,9 @@ import {
   IBM_Plex_Sans,
   JetBrains_Mono,
 } from "next/font/google";
+import chakravyuhLogo from "@/components/Chakravyuh27 logo .png";
 import "./globals.css";
-import { getPublicSettings } from "@/lib/settings";
+import { getPublicSettings, PORTAL_BRAND_NAME } from "@/lib/settings";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 
@@ -25,9 +26,16 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CU × IDC Hackathon Portal",
+  title: {
+    default: PORTAL_BRAND_NAME,
+    template: `%s | ${PORTAL_BRAND_NAME}`,
+  },
+  applicationName: PORTAL_BRAND_NAME,
   description:
-    "Official hackathon team registration and presentation submission portal.",
+    "Official CHAKRAVYUH-27 hackathon registration and presentation submission portal.",
+  icons: {
+    icon: chakravyuhLogo.src,
+  },
 };
 
 export default async function RootLayout({

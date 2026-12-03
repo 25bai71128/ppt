@@ -7,7 +7,7 @@ export default function PrivacyPage() {
             Privacy Notice
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-soft)]">
-            Chandigarh University × Indian Data Club Hackathon Portal
+            CHAKRAVYUH-27 Hackathon Portal
           </p>
         </header>
 

@@ -8,6 +8,7 @@ export interface RateLimitResult {
 
 export const RATE_LIMITS = {
   login: { limit: 5, windowSeconds: 15 * 60 },
+  loginIp: { limit: 25, windowSeconds: 15 * 60 },
   register: { limit: 5, windowSeconds: 60 * 60 },
   resetEmail: { limit: 3, windowSeconds: 60 * 60 },
   resetIp: { limit: 10, windowSeconds: 60 * 60 },
@@ -40,16 +41,18 @@ async function checkUpstashRedis(
   }
 
   const namespaced = `rl:${key}`;
+  const incrementScript =
+    "local count = redis.call('INCR', KEYS[1]); " +
+    "local ttl = redis.call('TTL', KEYS[1]); " +
+    "if count == 1 or ttl < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]); ttl = tonumber(ARGV[1]); end; " +
+    "return {count, ttl}";
   const res = await fetch(`${url}/pipeline`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify([
-      ["INCR", namespaced],
-      ["TTL", namespaced],
-    ]),
+    body: JSON.stringify([["EVAL", incrementScript, "1", namespaced, String(windowSeconds)]]),
     cache: "no-store",
   });
 
@@ -57,17 +60,19 @@ async function checkUpstashRedis(
     throw new Error(`Upstash pipeline failed (${res.status})`);
   }
 
-  const results = (await res.json()) as Array<{ result?: number }>;
-  const count = Number(results[0]?.result ?? 1);
-  let ttl = Number(results[1]?.result ?? -1);
+  const results = (await res.json()) as Array<{
+    result?: unknown;
+    error?: unknown;
+  }>;
+  const command = results[0];
+  if (command?.error || !Array.isArray(command?.result) || command.result.length !== 2) {
+    throw new Error("Upstash rate-limit increment failed");
+  }
 
-  if (count === 1 || ttl < 0) {
-    await fetch(`${url}/expire/${encodeURIComponent(namespaced)}/${windowSeconds}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    ttl = windowSeconds;
+  const count = Number(command.result[0]);
+  const ttl = Number(command.result[1]);
+  if (!Number.isSafeInteger(count) || count < 1 || !Number.isInteger(ttl) || ttl < 0) {
+    throw new Error("Upstash returned an invalid rate-limit counter or TTL");
   }
 
   if (count > limit) {

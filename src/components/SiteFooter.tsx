@@ -1,13 +1,25 @@
 import Link from "next/link";
+import Image from "next/image";
+import chakravyuhLogo from "@/components/Chakravyuh27 logo .png";
 
 export function SiteFooter({ eventName }: { eventName: string }) {
   return (
     <footer className="surface-dark mt-auto border-t border-[var(--border-subtle)] bg-[var(--ink-navy)] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm md:flex-row md:items-center md:justify-between sm:px-6">
         <div className="min-w-0">
-          <p className="font-display font-semibold text-white">{eventName}</p>
+          <div className="flex items-center gap-3">
+            <Image
+              src={chakravyuhLogo}
+              alt=""
+              width={chakravyuhLogo.width}
+              height={chakravyuhLogo.height}
+              sizes="128px"
+              className="h-8 w-auto object-contain"
+            />
+            <p className="font-display font-semibold text-white">{eventName}</p>
+          </div>
           <p className="mt-1 text-xs text-[#E2E8F0]">
-            Chandigarh University × Indian Data Club · Server deadlines in{" "}
+            Hackathon registration &amp; submissions · Server deadlines in{" "}
             <span className="font-mono">Asia/Kolkata (IST)</span>
           </p>
         </div>
