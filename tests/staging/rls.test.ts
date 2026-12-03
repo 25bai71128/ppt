@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { loadEnvConfig } from "@next/env";
@@ -8,6 +9,35 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const STAGING_HOST = "hdfpskidwrtxfiisverp.supabase.co";
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function createTotpCode(secret: string): string {
+  const bytes: number[] = [];
+  let accumulator = 0;
+  let bits = 0;
+  for (const character of secret.replace(/=+$/, "").toUpperCase()) {
+    const digit = BASE32.indexOf(character);
+    if (digit < 0) throw new Error("Invalid TOTP secret encoding");
+    accumulator = (accumulator << 5) | digit;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((accumulator >> bits) & 0xff);
+      accumulator &= (1 << bits) - 1;
+    }
+  }
+
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac("sha1", Buffer.from(bytes)).update(counter).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  const binary =
+    ((digest[offset] & 0x7f) << 24) |
+    ((digest[offset + 1] & 0xff) << 16) |
+    ((digest[offset + 2] & 0xff) << 8) |
+    (digest[offset + 3] & 0xff);
+  return String(binary % 1_000_000).padStart(6, "0");
+}
 
 describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)", () => {
   it("denies anonymous access to restricted tables, RPCs, and private storage bucket", async () => {
@@ -281,6 +311,103 @@ describe("Staging RLS & Anonymous Security Baseline (QA-23, QA-27, QA-41, QA-50)
         }
       );
       expect(adminSearchError).not.toBeNull();
+
+      const { data: submission, error: submissionInsertError } = await adminService
+        .from("submissions")
+        .insert({ team_id: teamId })
+        .select("id")
+        .single();
+      expect(submissionInsertError).toBeNull();
+      if (!submission?.id) throw new Error("Staging submission fixture was not created");
+
+      const { data: skippedVersion, error: skippedVersionError } = await adminService
+        .from("submission_versions")
+        .insert({
+          submission_id: submission.id,
+          version_number: 1,
+          storage_path: privateFixturePath,
+          original_filename: "unscanned.pdf",
+          detected_type: "pdf",
+          size_bytes: 17,
+          sha256: "a".repeat(64),
+          scan_status: "skipped",
+          uploaded_by: userAId!,
+        })
+        .select("id")
+        .single();
+      expect(skippedVersionError).toBeNull();
+      if (!skippedVersion?.id) {
+        throw new Error("Staging skipped-version fixture was not created");
+      }
+
+      const { error: participantDownloadError } = await clientA.rpc(
+        "resolve_download_target",
+        { p_version_id: skippedVersion.id }
+      );
+      expect(participantDownloadError?.code).toBe("P0002");
+
+      const { error: grantAdminError } = await adminService.from("admin_users").insert({
+        user_id: userAId!,
+        role: "admin",
+      });
+      expect(grantAdminError).toBeNull();
+
+      const { data: enrolledFactor, error: factorEnrollError } =
+        await clientA.auth.mfa.enroll({
+          factorType: "totp",
+          friendlyName: `qa-unscanned-${suffix}`,
+        });
+      expect(factorEnrollError).toBeNull();
+      if (factorEnrollError || !enrolledFactor?.totp?.secret) {
+        throw new Error("Staging TOTP enrollment failed");
+      }
+
+      const { data: challenge, error: challengeError } =
+        await clientA.auth.mfa.challenge({ factorId: enrolledFactor.id });
+      expect(challengeError).toBeNull();
+      if (challengeError || !challenge) {
+        throw new Error("Staging TOTP challenge failed");
+      }
+      const { error: verifyFactorError } = await clientA.auth.mfa.verify({
+        factorId: enrolledFactor.id,
+        challengeId: challenge.id,
+        code: createTotpCode(enrolledFactor.totp.secret),
+      });
+      expect(verifyFactorError).toBeNull();
+
+      const { data: adminCheck, error: adminCheckError } =
+        await clientA.rpc("is_admin");
+      expect(adminCheckError).toBeNull();
+      expect(adminCheck).toBe(true);
+
+      const { data: adminDownloadTarget, error: adminDownloadError } =
+        await clientA.rpc("resolve_download_target", {
+          p_version_id: skippedVersion.id,
+        });
+      expect(adminDownloadError).toBeNull();
+      expect(adminDownloadTarget).toHaveLength(1);
+      expect(adminDownloadTarget?.[0].scan_status).toBe("skipped");
+
+      const { error: otherParticipantDownloadError } = await clientB.rpc(
+        "resolve_download_target",
+        { p_version_id: skippedVersion.id }
+      );
+      expect(otherParticipantDownloadError?.code).toBe("P0002");
+
+      const { data: unscannedAudit, error: unscannedAuditError } = await adminService
+        .from("audit_logs")
+        .select("action, entity_type, entity_id, before_data, after_data")
+        .eq("action", "admin.download_unscanned")
+        .eq("entity_id", skippedVersion.id);
+      expect(unscannedAuditError).toBeNull();
+      expect(unscannedAudit).toHaveLength(1);
+      expect(unscannedAudit?.[0]).toMatchObject({
+        action: "admin.download_unscanned",
+        entity_type: "submission_version",
+        entity_id: skippedVersion.id,
+        before_data: null,
+        after_data: { scan_status: "skipped" },
+      });
 
       // QA-42: audit_logs UPDATE/DELETE denied
       const { error: auditDelErr } = await clientA.from("audit_logs").delete().neq("id", 0);
