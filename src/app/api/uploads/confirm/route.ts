@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { allowUnscannedUploads } from "@/lib/env";
 import { uploadConfirmSchema } from "@/lib/schemas";
 import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -169,7 +170,11 @@ export async function POST(request: Request) {
     );
   }
 
-  if (scanStatus === "skipped") {
+  if (
+    scanStatus === "skipped" &&
+    (!allowUnscannedUploads() ||
+      Boolean(process.env.CLAMAV_HOST?.trim() || process.env.CLAMAV_PORT?.trim()))
+  ) {
     return NextResponse.json(
       { error: "Antivirus scanning is unavailable. Please try again later." },
       { status: 503 }

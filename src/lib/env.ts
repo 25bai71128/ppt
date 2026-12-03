@@ -16,3 +16,7 @@ export function getPublicEnv() {
 export function getAppBaseUrl(): string {
   return process.env.APP_BASE_URL || "http://localhost:3000";
 }
+
+export function allowUnscannedUploads(): boolean {
+  return process.env.ALLOW_UNSCANNED_UPLOADS === "true";
+}
