@@ -127,17 +127,10 @@ export async function POST(request: Request) {
   let fileBuffer: Buffer;
   try {
     fileBuffer = await downloadObjectForValidation(intent.storage_path, maxBytes);
-  } catch (err) {
-    const cleaned = await removeOrphanPath(intent.storage_path);
+  } catch {
     return NextResponse.json(
-      {
-        error: cleaned
-          ? err instanceof Error
-            ? err.message
-            : "Uploaded file could not be retrieved for validation"
-          : "Uploaded file could not be retrieved, and cleanup is pending. Please retry later.",
-      },
-      { status: cleaned ? 400 : 502 }
+      { error: "Unable to retrieve the uploaded file for validation. Please retry later." },
+      { status: 503 }
     );
   }
 
@@ -174,7 +167,14 @@ export async function POST(request: Request) {
     );
   }
 
-  if (scanStatus !== "clean") {
+  if (scanStatus === "skipped") {
+    return NextResponse.json(
+      { error: "Antivirus scanning is unavailable. Please try again later." },
+      { status: 503 }
+    );
+  }
+
+  if (scanStatus === "flagged") {
     const cleaned = await removeOrphanPath(intent.storage_path);
     return NextResponse.json(
       {

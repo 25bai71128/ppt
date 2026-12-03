@@ -22,13 +22,22 @@ export function sanitizeFilename(raw: string, fallbackExt?: "pdf" | "pptx"): str
     cleaned = fallbackExt ? `submission.${fallbackExt}` : "submission";
   }
 
+  const truncateUtf16 = (value: string, maxUnits: number): string => {
+    let result = "";
+    for (const codePoint of value) {
+      if (result.length + codePoint.length > maxUnits) break;
+      result += codePoint;
+    }
+    return result;
+  };
+
   if (cleaned.length > 150) {
     const lastDot = cleaned.lastIndexOf(".");
     if (lastDot > 0 && cleaned.length - lastDot <= 10) {
       const ext = cleaned.slice(lastDot);
-      cleaned = cleaned.slice(0, 150 - ext.length) + ext;
+      cleaned = truncateUtf16(cleaned.slice(0, lastDot), 150 - ext.length) + ext;
     } else {
-      cleaned = cleaned.slice(0, 150);
+      cleaned = truncateUtf16(cleaned, 150);
     }
   }
 

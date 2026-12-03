@@ -33,12 +33,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: team } = await supabase
+  const { data: team, error: teamError } = await supabase
     .from("teams")
     .select("id")
     .eq("leader_user_id", user.id)
     .maybeSingle();
 
+  if (teamError) {
+    return NextResponse.json({ error: "Unable to verify team ownership." }, { status: 500 });
+  }
   if (!team) {
     return NextResponse.json({ error: "Create your team first." }, { status: 404 });
   }
