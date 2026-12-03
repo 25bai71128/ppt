@@ -30,6 +30,7 @@ export async function proxy(request: NextRequest) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
+        requestHeaders.set("cookie", request.cookies.toString());
         response = NextResponse.next({
           request: {
             headers: requestHeaders,
