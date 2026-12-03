@@ -129,13 +129,23 @@ export default async function DashboardPage() {
       }))}
       publishedStatements={publishedStatements}
       submission={submission}
-      versions={(versionRows ?? []) as Array<{
-        version_id: string;
-        version_number: number;
-        original_filename: string;
-        uploaded_at: string;
-        size_bytes: number;
-      }>}
+      versions={(versionRows ?? []).map(
+        (version: {
+          version_id: string;
+          version_number: number;
+          original_filename: string;
+          uploaded_at: string;
+          size_bytes: number;
+          scan_status?: string;
+        }) => ({
+          version_id: version.version_id,
+          version_number: version.version_number,
+          original_filename: version.original_filename,
+          uploaded_at: version.uploaded_at,
+          size_bytes: version.size_bytes,
+          isUnscanned: version.scan_status === "skipped",
+        })
+      )}
     />
   );
 }

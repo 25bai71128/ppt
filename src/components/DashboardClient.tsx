@@ -46,6 +46,7 @@ interface VersionItem {
   original_filename: string;
   uploaded_at: string;
   size_bytes: number;
+  isUnscanned: boolean;
 }
 
 interface DashboardClientProps {
@@ -1051,20 +1052,26 @@ export function DashboardClient(props: DashboardClientProps) {
                         {formatIst(v.uploaded_at)}
                       </td>
                       <td className="px-4 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(v.version_id)}
-                          disabled={downloadingIds.has(v.version_id)}
-                          aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {downloadingIds.has(v.version_id)
-                              ? "Preparing..."
-                              : "Download"}
+                        {v.isUnscanned ? (
+                          <span className="text-xs font-medium text-[var(--muted-soft)]">
+                            Uploaded and validated
                           </span>
-                        </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(v.version_id)}
+                            disabled={downloadingIds.has(v.version_id)}
+                            aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {downloadingIds.has(v.version_id)
+                                ? "Preparing..."
+                                : "Download"}
+                            </span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

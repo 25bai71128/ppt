@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const rl = await enforceRateLimit(
@@ -145,6 +145,7 @@ export async function GET(request: Request) {
     storage_path: string;
     original_filename: string;
     detected_type: "pdf" | "pptx";
+    scan_status: "clean" | "flagged" | "pending" | "skipped";
   };
 
   const downloadName = sanitizeFilename(
@@ -158,7 +159,8 @@ export async function GET(request: Request) {
     try {
       const signedUrl = await createSignedDownloadUrl(
         target.storage_path,
-        downloadName
+        downloadName,
+        target.scan_status === "skipped" ? 15 : 60
       );
       const storageResponse = await fetch(signedUrl, {
         cache: "no-store",

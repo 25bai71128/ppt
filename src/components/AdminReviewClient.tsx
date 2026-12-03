@@ -34,6 +34,9 @@ interface AdminReviewClientProps {
   versions: VersionItem[];
 }
 
+const UNSCANNED_DOWNLOAD_WARNING =
+  "Unscanned. Open only in a sandbox or on a managed device. Do not open on a personal device.";
+
 export function AdminReviewClient(props: AdminReviewClientProps) {
   const router = useRouter();
   const {
@@ -55,6 +58,7 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
   const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
   const [previewVersion, setPreviewVersion] = useState<VersionItem | null>(null);
+  const [unscannedDownload, setUnscannedDownload] = useState<VersionItem | null>(null);
 
   // Super Admin override state
   const [overrideHours, setOverrideHours] = useState(24);
@@ -210,6 +214,15 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
           {success}
         </AlertBanner>
       )}
+      {versions.some((version) => version.scan_status === "skipped") && (
+        <AlertBanner
+          id="admin-unscanned-warning"
+          variant="warning"
+          title="Unscanned upload"
+        >
+          {UNSCANNED_DOWNLOAD_WARNING}
+        </AlertBanner>
+      )}
 
       {/* Versions & Secure Download */}
       <section className="rounded-lg border border-[var(--border-subtle)] bg-white p-5 sm:p-6">
@@ -333,9 +346,23 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                           )}
                           <button
                             type="button"
-                            onClick={() => handleDownload(v.id)}
+                            onClick={() => {
+                              if (v.scan_status === "skipped") {
+                                setUnscannedDownload(v);
+                              } else {
+                                void handleDownload(v.id);
+                              }
+                            }}
                             disabled={downloadingIds.has(v.id)}
-                            aria-label={`Download version ${v.version_number}: ${v.original_filename}`}
+                            aria-label={`${
+                              v.scan_status === "skipped"
+                                ? "Download unscanned"
+                                : "Download"
+                            } version ${v.version_number}: ${v.original_filename}${
+                              v.scan_status === "skipped"
+                                ? " (confirmation required)"
+                                : ""
+                            }`}
                             className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)] disabled:opacity-50"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -350,6 +377,39 @@ export function AdminReviewClient(props: AdminReviewClientProps) {
                 </tbody>
               </table>
             </div>
+            {unscannedDownload && (
+              <AlertBanner
+                id="admin-unscanned-download-confirmation"
+                variant="warning"
+                title={`Confirm download of version ${unscannedDownload.version_number}`}
+                className="mt-3"
+              >
+                <p>{UNSCANNED_DOWNLOAD_WARNING}</p>
+                <p className="mt-1 break-all font-semibold">
+                  {unscannedDownload.original_filename}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const versionId = unscannedDownload.id;
+                      setUnscannedDownload(null);
+                      void handleDownload(versionId);
+                    }}
+                    className="rounded border border-[var(--warning)] bg-white px-3 py-1.5 text-xs font-semibold"
+                  >
+                    I understand, download
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnscannedDownload(null)}
+                    className="rounded border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </AlertBanner>
+            )}
             <p className="mt-2 text-xs text-[var(--warning)]">
               Files can be previewed only after a clean security scan. Unscanned or flagged
               files cannot be opened in the preview viewer.

@@ -105,12 +105,13 @@ export async function downloadObjectForValidation(
 
 export async function createSignedDownloadUrl(
   storagePath: string,
-  downloadFilename: string
+  downloadFilename: string,
+  expiresInSeconds = 60
 ): Promise<string> {
   const client = getServiceClient();
   const { data, error } = await client.storage
     .from(BUCKET_NAME)
-    .createSignedUrl(storagePath, 60, {
+    .createSignedUrl(storagePath, expiresInSeconds, {
       download: downloadFilename,
     });
 
