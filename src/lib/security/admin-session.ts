@@ -47,10 +47,10 @@ export async function getAdminContext(
   const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const aal = aalData?.currentLevel ?? "aal1";
 
-  let sessionExpired = false;
+  const accessToken = sessionData.session?.access_token;
+  let sessionExpired = !accessToken;
   let recentlyReauthenticated = false;
 
-  const accessToken = sessionData.session?.access_token;
   if (accessToken) {
     const payload = decodeJwtPayload(accessToken);
     const nowSec = Math.floor(Date.now() / 1000);
