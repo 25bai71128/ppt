@@ -1,7 +1,25 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSettings, getWindowStates } from "@/lib/settings";
 import { DashboardClient } from "@/components/DashboardClient";
+
+function DashboardLoadError() {
+  return (
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-10 sm:px-6">
+      <AlertBanner variant="error">
+        Unable to load your dashboard data. Please try again.
+      </AlertBanner>
+      <Link
+        href="/dashboard"
+        className="inline-flex rounded-md border border-[var(--border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--indigo)] hover:bg-[var(--bg-soft)]"
+      >
+        Retry
+      </Link>
+    </main>
+  );
+}
 
 export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient();
@@ -13,7 +31,7 @@ export default async function DashboardPage() {
     redirect("/login?next=/dashboard");
   }
 
-  const [settings, windows, { data: team }] = await Promise.all([
+  const [settings, windows, teamResult] = await Promise.all([
     getPublicSettings(),
     getWindowStates(),
     supabase
@@ -22,8 +40,12 @@ export default async function DashboardPage() {
       .eq("leader_user_id", user.id)
       .maybeSingle(),
   ]);
+  if (teamResult.error) {
+    return <DashboardLoadError />;
+  }
+  const team = teamResult.data;
 
-  const [{ data: memberRows }, { data: psRows }, { data: subRows }, { data: versionRows }] =
+  const [memberResult, psResult, subResult, versionResult, overrideResult] =
     await Promise.all([
       team
         ? supabase
@@ -31,7 +53,7 @@ export default async function DashboardPage() {
             .select("full_name, email, is_leader, affiliation")
             .eq("team_id", team.id)
             .order("is_leader", { ascending: false })
-        : Promise.resolve({ data: [] }),
+        : Promise.resolve({ data: [], error: null }),
       supabase
         .from("problem_statements")
         .select("id, ps_number, slug, title, domains!inner(name, status)")
@@ -39,15 +61,26 @@ export default async function DashboardPage() {
         .order("ps_number", { ascending: true }),
       supabase.rpc("my_submission"),
       supabase.rpc("my_version_items"),
+      team
+        ? supabase.rpc("has_override", { p_team: team.id })
+        : Promise.resolve({ data: false, error: null }),
     ]);
 
-  let hasOverride = false;
-  if (team) {
-    const { data: ovData } = await supabase.rpc("has_override", {
-      p_team: team.id,
-    });
-    hasOverride = Boolean(ovData);
+  if (
+    memberResult.error ||
+    psResult.error ||
+    subResult.error ||
+    versionResult.error ||
+    overrideResult.error
+  ) {
+    return <DashboardLoadError />;
   }
+
+  const memberRows = memberResult.data;
+  const psRows = psResult.data;
+  const subRows = subResult.data;
+  const versionRows = versionResult.data;
+  const hasOverride = Boolean(overrideResult.data);
 
   const publishedStatements = (psRows ?? [])
     .filter((ps) => {
@@ -83,6 +116,7 @@ export default async function DashboardPage() {
       registrationOpen={windows.registrationOpen}
       submissionOpen={windows.submissionOpen}
       hasOverride={hasOverride}
+      eventTimezone={settings.event_timezone}
       registrationClosesAt={settings.registration_closes_at}
       submissionClosesAt={settings.submission_closes_at}
       maxFileBytes={settings.max_file_bytes}

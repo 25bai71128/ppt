@@ -1,3 +1,15 @@
+export const DEFAULT_EVENT_TIME_ZONE = "Asia/Kolkata";
+
+export function isSupportedTimeZone(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function formatIst(iso: string | null | undefined): string {
   if (!iso) return "Not configured";
   const date = new Date(iso);
@@ -14,6 +26,28 @@ export function formatIst(iso: string | null | undefined): string {
       hour12: true,
     }).format(date) + " IST"
   );
+}
+
+export function formatEventTime(
+  iso: string | null | undefined,
+  timeZone: string
+): string {
+  if (!iso) return "Not configured";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Invalid date";
+  const safeTimeZone = isSupportedTimeZone(timeZone)
+    ? timeZone
+    : DEFAULT_EVENT_TIME_ZONE;
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: safeTimeZone,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
 }
 
 export function formatBytes(bytes: number): string {

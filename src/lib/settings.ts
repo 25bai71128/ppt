@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { DEFAULT_EVENT_TIME_ZONE, isSupportedTimeZone } from "@/lib/time";
 
 export const PORTAL_BRAND_NAME = "CHAKRAVYUH-27";
 
@@ -16,7 +17,7 @@ export interface PublicSiteSettings {
 
 const DEFAULT_SETTINGS: PublicSiteSettings = {
   event_name: PORTAL_BRAND_NAME,
-  event_timezone: "Asia/Kolkata",
+  event_timezone: DEFAULT_EVENT_TIME_ZONE,
   event_tagline:
     "Register your 2–4 member team, choose a problem statement, and submit your solution deck.",
   registration_opens_at: "2026-12-01T00:00:00Z",
@@ -42,6 +43,7 @@ export async function getPublicSettings(): Promise<PublicSiteSettings> {
   }
 
   const configuredEventName = map.get("event_name");
+  const configuredTimeZone = map.get("event_timezone");
 
   return {
     event_name:
@@ -49,10 +51,9 @@ export async function getPublicSettings(): Promise<PublicSiteSettings> {
       configuredEventName !== LEGACY_EVENT_NAME
         ? configuredEventName
         : DEFAULT_SETTINGS.event_name,
-    event_timezone:
-      typeof map.get("event_timezone") === "string"
-        ? (map.get("event_timezone") as string)
-        : DEFAULT_SETTINGS.event_timezone,
+    event_timezone: isSupportedTimeZone(configuredTimeZone)
+      ? configuredTimeZone
+      : DEFAULT_SETTINGS.event_timezone,
     event_tagline:
       typeof map.get("event_tagline") === "string"
         ? (map.get("event_tagline") as string)

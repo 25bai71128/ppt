@@ -27,15 +27,20 @@ export async function POST(request: Request) {
 
   const { id, name, slug, description, display_order, status } = parsed.data;
   if (id) {
-    const { error } = await auth.supabase
+    const { data, error, count } = await auth.supabase
       .from("domains")
-      .update({ name, slug, description, display_order, status })
-      .eq("id", id);
+      .update({ name, slug, description, display_order, status }, { count: "exact" })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
     if (error) {
       return NextResponse.json(
         { error: error.code === "23505" ? "Domain slug already exists" : error.message },
         { status: error.code === "23505" ? 409 : 400 }
       );
+    }
+    if (count === 0 || !data) {
+      return NextResponse.json({ error: "Domain not found" }, { status: 404 });
     }
   } else {
     const { error } = await auth.supabase

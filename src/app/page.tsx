@@ -3,7 +3,7 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSettings, getWindowStates } from "@/lib/settings";
-import { formatBytes, formatIst } from "@/lib/time";
+import { formatBytes, formatEventTime } from "@/lib/time";
 
 export default async function HomePage() {
   const [settings, windows, supabase] = await Promise.all([
@@ -126,7 +126,7 @@ export default async function HomePage() {
                   Schedule & Submission Rules
                 </h2>
                 <span className="font-mono text-xs font-medium text-[var(--muted-soft)]">
-                  {settings.event_timezone} (IST)
+                  {settings.event_timezone}
                 </span>
               </div>
 
@@ -145,8 +145,12 @@ export default async function HomePage() {
                     </span>
                   </dt>
                   <dd className="mt-2 space-y-1 font-mono text-xs text-[var(--ink-navy)]">
-                    <p>Opens: {formatIst(settings.registration_opens_at)}</p>
-                    <p>Closes: {formatIst(settings.registration_closes_at)}</p>
+                    <p>
+                      Opens: {formatEventTime(settings.registration_opens_at, settings.event_timezone)}
+                    </p>
+                    <p>
+                      Closes: {formatEventTime(settings.registration_closes_at, settings.event_timezone)}
+                    </p>
                   </dd>
                 </div>
 
@@ -164,7 +168,8 @@ export default async function HomePage() {
                     </span>
                   </dt>
                   <dd className="mt-2 font-mono text-xs text-[var(--ink-navy)]">
-                    Deadline: {formatIst(settings.submission_closes_at)}
+                    Deadline:{" "}
+                    {formatEventTime(settings.submission_closes_at, settings.event_timezone)}
                   </dd>
                 </div>
 

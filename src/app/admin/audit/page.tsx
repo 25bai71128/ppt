@@ -23,8 +23,8 @@ export default async function AdminAuditPage() {
             Audit Logs
           </h1>
           <p className="mt-1 text-xs text-[var(--muted-soft)]">
-            Immutable, PII-free operational trail. Security category is restricted to
-            Super Admins.
+            Immutable operational trail. Some admin actions include free-text reasons;
+            avoid including personal data. Security category is restricted to Super Admins.
           </p>
         </div>
 

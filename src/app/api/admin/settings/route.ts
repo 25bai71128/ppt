@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { setSettingSchema } from "@/lib/schemas";
 import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { requireAdminApi } from "@/lib/security/require-admin";
+import { isSupportedTimeZone } from "@/lib/time";
 
 const SUPER_ADMIN_KEYS = new Set([
   "registration_opens_at",
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
       { error: parsed.error.issues[0]?.message || "Invalid setting payload" },
       { status: 400 }
     );
+  }
+  if (
+    parsed.data.key === "event_timezone" &&
+    !isSupportedTimeZone(parsed.data.value)
+  ) {
+    return NextResponse.json({ error: "Invalid event timezone" }, { status: 400 });
   }
 
   const isSensitive = SUPER_ADMIN_KEYS.has(parsed.data.key);

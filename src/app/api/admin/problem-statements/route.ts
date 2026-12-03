@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     parsed.data;
 
   if (id) {
-    const { error } = await auth.supabase
+    const { data, error } = await auth.supabase
       .from("problem_statements")
       .update({
         domain_id,
@@ -40,12 +40,17 @@ export async function POST(request: Request) {
         body_markdown,
         status,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
     if (error) {
       return NextResponse.json(
         { error: error.code === "23505" ? "Slug or PS number already exists" : error.message },
         { status: error.code === "23505" ? 409 : 400 }
       );
+    }
+    if (!data) {
+      return NextResponse.json({ error: "Problem statement not found" }, { status: 404 });
     }
   } else {
     const { error } = await auth.supabase.from("problem_statements").insert({

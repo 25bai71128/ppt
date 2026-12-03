@@ -15,7 +15,7 @@ import {
 import { StatusBadge, type PortalStatus } from "@/components/StatusBadge";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { downloadSubmissionVersion } from "@/lib/client/download";
-import { formatBytes, formatIst } from "@/lib/time";
+import { formatBytes, formatEventTime, formatIst } from "@/lib/time";
 
 interface MemberRow {
   full_name: string;
@@ -54,6 +54,7 @@ interface DashboardClientProps {
   registrationOpen: boolean;
   submissionOpen: boolean;
   hasOverride: boolean;
+  eventTimezone: string;
   registrationClosesAt: string;
   submissionClosesAt: string;
   maxFileBytes: number;
@@ -77,6 +78,7 @@ export function DashboardClient(props: DashboardClientProps) {
     registrationOpen,
     submissionOpen,
     hasOverride,
+    eventTimezone,
     registrationClosesAt,
     submissionClosesAt,
     maxFileBytes,
@@ -279,20 +281,22 @@ export function DashboardClient(props: DashboardClientProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ intent_id: intentId, filename }),
     });
-    const confirmJson = (await confirmRes.json()) as {
-      error?: string;
-      submission?: {
-        confirmation_code: string;
-        version_number: number;
-        submitted_at: string;
-      };
-    };
-    if (!confirmRes.ok || !confirmJson.submission) {
+    const confirmJson = (await confirmRes.json().catch(() => null)) as
+      | {
+          error?: string;
+          submission?: {
+            confirmation_code: string;
+            version_number: number;
+            submitted_at: string;
+          };
+        }
+      | null;
+    if (!confirmRes.ok || !confirmJson?.submission) {
       if ([400, 403, 404].includes(confirmRes.status)) {
         setPendingConfirmation(null);
       }
       setUploadPhase("error");
-      setUploadError(confirmJson.error || "File validation or confirmation failed.");
+      setUploadError(confirmJson?.error || "File validation or confirmation failed.");
       return;
     }
 
@@ -456,12 +460,12 @@ export function DashboardClient(props: DashboardClientProps) {
             <p id="team-rules-hint" className="mt-1 text-xs text-[var(--muted-soft)]">
               Closes{" "}
               <span className="font-mono text-[var(--ink-navy)]">
-                {formatIst(registrationClosesAt)}
+                {formatEventTime(registrationClosesAt, eventTimezone)}
               </span>{" "}
-              (Asia/Kolkata) · 2–4 members · 1 leader · 1 girl member
+              ({eventTimezone}) · 2–4 members · 1 leader · 1 girl member
             </p>
           </div>
-          {team && !submission && registrationOpen && !editingRoster && (
+          {team && !confirmedCard && registrationOpen && !editingRoster && (
             <button
               type="button"
               onClick={() => {
@@ -496,7 +500,7 @@ export function DashboardClient(props: DashboardClientProps) {
           </AlertBanner>
         )}
 
-        {!editingRoster && team ? (
+        {(!editingRoster || confirmedCard) && team ? (
           <div className="mt-5 space-y-4">
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
@@ -546,7 +550,7 @@ export function DashboardClient(props: DashboardClientProps) {
                 </tbody>
               </table>
             </div>
-            {submission && (
+            {confirmedCard && (
               <p className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-soft)]">
                 <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
@@ -615,10 +619,10 @@ export function DashboardClient(props: DashboardClientProps) {
                     key={idx}
                     className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-soft)] p-4"
                   >
+                    <legend className="text-xs font-bold uppercase tracking-wide text-[var(--indigo)]">
+                      {idx === 0 ? "Member 1 (Team Leader)" : `Member ${idx + 1}`}
+                    </legend>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <legend className="text-xs font-bold uppercase tracking-wide text-[var(--indigo)]">
-                        {idx === 0 ? "Member 1 (Team Leader)" : `Member ${idx + 1}`}
-                      </legend>
                       {idx > 0 && roster.length > 2 && (
                         <button
                           type="button"
@@ -865,9 +869,9 @@ export function DashboardClient(props: DashboardClientProps) {
             <p id="deck-file-rules" className="mt-1 text-xs text-[var(--muted-soft)]">
               Deadline:{" "}
               <span className="font-mono text-[var(--ink-navy)]">
-                {formatIst(submissionClosesAt)}
+                {formatEventTime(submissionClosesAt, eventTimezone)}
               </span>{" "}
-              (Asia/Kolkata) · Allowed:{" "}
+              ({eventTimezone}) · Allowed:{" "}
               <span className="font-mono">.pptx</span> or{" "}
               <span className="font-mono">.pdf</span> up to{" "}
               <span className="font-mono">{formatBytes(maxFileBytes)}</span>

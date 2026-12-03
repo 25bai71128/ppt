@@ -30,7 +30,11 @@ export function AdminSubmissionPreview({
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [slideText, setSlideText] = useState("");
+  const [slideText, setSlideText] = useState<{
+    versionId: string;
+    slideIndex: number;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,6 +46,7 @@ export function AdminSubmissionPreview({
       setReady(false);
       setSlideIndex(0);
       setSlideCount(0);
+      setSlideText(null);
 
       try {
         const response = await fetch(
@@ -136,6 +141,7 @@ export function AdminSubmissionPreview({
 
     const draw = async () => {
       const requestId = ++renderRequest;
+      setSlideText(null);
 
       if (fileType === "pdf" && pdfDocument) {
         if (activePdfRender) {
@@ -198,7 +204,11 @@ export function AdminSubmissionPreview({
       try {
         await presentation.render(slideIndex, canvas, { fit: "contain" });
         if (!active || requestId !== renderRequest) return;
-        setSlideText(presentation.text(slideIndex));
+        setSlideText({
+          versionId,
+          slideIndex,
+          text: presentation.text(slideIndex),
+        });
         setError(null);
       } catch {
         if (active && requestId === renderRequest) {
@@ -221,7 +231,7 @@ export function AdminSubmissionPreview({
       resizeObserver?.disconnect();
       unsubscribeAssets?.();
     };
-  }, [fileType, ready, slideCount, slideIndex]);
+  }, [fileType, ready, slideCount, slideIndex, versionId]);
 
   return (
     <section
@@ -299,12 +309,14 @@ export function AdminSubmissionPreview({
         </div>
       </div>
 
-      {slideText && (
+      {slideText?.versionId === versionId &&
+        slideText.slideIndex === slideIndex &&
+        slideText.text && (
         <details className="mt-3 text-xs text-[var(--muted-soft)]">
           <summary className="cursor-pointer font-semibold">
             Show text on this slide
           </summary>
-          <p className="mt-2 whitespace-pre-wrap">{slideText}</p>
+          <p className="mt-2 whitespace-pre-wrap">{slideText.text}</p>
         </details>
       )}
       <p className="mt-3 text-xs text-[var(--muted-soft)]">
