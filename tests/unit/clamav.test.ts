@@ -1,4 +1,4 @@
-import { createServer, type AddressInfo } from "node:net";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -11,17 +11,30 @@ import {
 } from "@/lib/uploads/clamav";
 
 const servers: ReturnType<typeof createServer>[] = [];
+const socketsByServer = new WeakMap<ReturnType<typeof createServer>, Set<Socket>>();
+
+async function closeServer(server: ReturnType<typeof createServer>): Promise<void> {
+  for (const socket of socketsByServer.get(server) ?? []) {
+    socket.destroy();
+  }
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+}
 
 afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-        })
-    )
-  );
+  await Promise.all(servers.splice(0).map(closeServer));
 });
+
+function closesWithin(closePromise: Promise<void>, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    closePromise.then(() => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
 
 function parseInstreamRequest(buffer: Buffer): Buffer | null {
   const commandEnd = buffer.indexOf(0);
@@ -48,10 +61,25 @@ async function startFakeClamAv(
 ): Promise<{
   connection: ClamAvConnection;
   uploaded: () => Buffer | null;
+  acceptedSocket: () => Socket | null;
+  peerClosed: () => Promise<void>;
   close: () => Promise<void>;
 }> {
   let uploaded: Buffer | null = null;
+  let acceptedSocket: Socket | null = null;
+  let resolvePeerClosed: () => void = () => {};
+  const peerClosed = new Promise<void>((resolve) => {
+    resolvePeerClosed = resolve;
+  });
+  const sockets = new Set<Socket>();
   const server = createServer((socket) => {
+    acceptedSocket = socket;
+    sockets.add(socket);
+    socket.once("close", () => {
+      sockets.delete(socket);
+      resolvePeerClosed();
+    });
+
     let request = Buffer.alloc(0);
     socket.on("data", (chunk) => {
       request = Buffer.concat([request, chunk]);
@@ -60,6 +88,7 @@ async function startFakeClamAv(
     });
   });
   servers.push(server);
+  socketsByServer.set(server, sockets);
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -74,12 +103,12 @@ async function startFakeClamAv(
       timeoutMs,
     },
     uploaded: () => uploaded,
+    acceptedSocket: () => acceptedSocket,
+    peerClosed: () => peerClosed,
     close: async () => {
       const index = servers.indexOf(server);
       if (index >= 0) servers.splice(index, 1);
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-      });
+      await closeServer(server);
     },
   };
 }
@@ -124,10 +153,12 @@ describe("ClamAV upload scanning", () => {
       scanUploadedBuffer(Buffer.from("sample"), errorDaemon.connection)
     ).rejects.toBeInstanceOf(ClamAvScanError);
 
-    const timeoutDaemon = await startFakeClamAv(null, 25);
+    const timeoutDaemon = await startFakeClamAv(null, 100);
     await expect(
       scanUploadedBuffer(Buffer.from("sample"), timeoutDaemon.connection)
     ).rejects.toThrow("timed out");
+    expect(timeoutDaemon.acceptedSocket()).not.toBeNull();
+    await expect(closesWithin(timeoutDaemon.peerClosed(), 500)).resolves.toBe(true);
   });
 
   it("fails closed when the ClamAV connection is refused", async () => {

@@ -48,8 +48,16 @@ if command -v rg &> /dev/null; then
             index=$((index + 1))
         fi
     done
-    rg --color=always "${RG_ARGS[@]}" -e "$PATTERN" -- "$SEARCH_PATH"
-    exit $?
+    if rg --color=always "${RG_ARGS[@]}" -e "$PATTERN" -- "$SEARCH_PATH"; then
+        exit 0
+    else
+        status=$?
+        if [[ $status -eq 1 ]]; then
+            echo "No matches found for: $PATTERN"
+            exit 0
+        fi
+        exit "$status"
+    fi
 fi
 
 # Fall back to grep
@@ -89,7 +97,11 @@ while [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; do
             if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
                 EXTRA_ARGS=("${EXTRA_ARGS[@]:1}")
             fi
-            GREP_ARGS+=("--include=${glob}")
+            if [[ "$glob" == !* ]]; then
+                GREP_ARGS+=("--exclude=${glob:1}")
+            else
+                GREP_ARGS+=("--include=${glob}")
+            fi
             ;;
         *)
             GREP_ARGS+=("$arg")

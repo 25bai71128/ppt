@@ -45,14 +45,20 @@ for agent_file in .agents/agents/*.md; do
 
     # name must match filename (invoke_subagent targets the name field)
     declared_name=$(printf '%s\n' "$frontmatter" | grep "^name:" | head -1 | sed 's/^name:[[:space:]]*//')
-    if [ -n "$declared_name" ] && [ "$declared_name" != "$agent_name" ]; then
-        echo "❌ $agent_name: name '$declared_name' does not match filename"
-        ((error_count++))
-        has_errors=true
+    if printf '%s\n' "$frontmatter" | grep -q '^name:'; then
+        if [ -z "$declared_name" ]; then
+            echo "❌ $agent_name: name must not be empty"
+            ((error_count++))
+            has_errors=true
+        elif [ "$declared_name" != "$agent_name" ]; then
+            echo "❌ $agent_name: name '$declared_name' does not match filename"
+            ((error_count++))
+            has_errors=true
+        fi
     fi
 
     # subagent must be true
-    if ! printf '%s\n' "$frontmatter" | grep -q "^subagent:[[:space:]]*true$"; then
+    if ! printf '%s\n' "$frontmatter" | grep -q "^subagent:[[:blank:]]*true[[:blank:]]*$"; then
         echo "❌ $agent_name: subagent must be true"
         ((error_count++))
         has_errors=true

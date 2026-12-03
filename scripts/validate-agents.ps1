@@ -46,9 +46,13 @@ foreach ($agent in $agents) {
     }
 
     # name must match filename (invoke_subagent targets the name field)
-    if ($frontmatter -match "(?m)^name:\s*(.+?)\s*$") {
-        $declaredName = $Matches[1]
-        if ($declaredName -ne $agentName) {
+    if ($frontmatter -match "(?m)^name:[ \t]*(.*)$") {
+        $declaredName = $Matches[1].Trim()
+        if ([string]::IsNullOrWhiteSpace($declaredName)) {
+            Write-Host "❌ ${agentName}: name must not be empty" -ForegroundColor Red
+            $ErrorCount++
+            $hasErrors = $true
+        } elseif ($declaredName -ne $agentName) {
             Write-Host "❌ ${agentName}: name '$declaredName' does not match filename" -ForegroundColor Red
             $ErrorCount++
             $hasErrors = $true
@@ -74,7 +78,7 @@ foreach ($agent in $agents) {
 
     # tools: must be declared - the field defaults to an empty list, it does NOT inherit
     $declaredTools = @()
-    if ($frontmatter -match "(?ms)^tools:[ \t]*\n((?:[ \t]+-[ \t]*\S+[ \t]*\n)+)") {
+    if ($frontmatter -match "(?ms)^tools:[ \t]*\n((?:[ \t]+-[ \t]*\S+[ \t]*(?:\n|\z))+)" ) {
         $declaredTools = @([regex]::Matches($Matches[1], "(?m)^[ \t]*-[ \t]*(\S+)") |
             ForEach-Object { $_.Groups[1].Value })
     }

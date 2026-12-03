@@ -42,7 +42,12 @@ if ($rgAvailable) {
     
     $rgArgs += @("-e", $Pattern, "--", $Path)
     & rg @rgArgs
-    exit $LASTEXITCODE
+    $rgExitCode = $LASTEXITCODE
+    if ($rgExitCode -eq 1) {
+        Write-Output "No matches found for: $Pattern"
+        exit 0
+    }
+    exit $rgExitCode
 }
 
 # Fall back to Select-String
@@ -86,7 +91,7 @@ try {
             $relativePath = $_.Path
             $lineNum = $_.LineNumber
             $line = $_.Line
-            Write-Host "${relativePath}:${lineNum}:${line}"
+            Write-Output "${relativePath}:${lineNum}:${line}"
         }
     }
     else {

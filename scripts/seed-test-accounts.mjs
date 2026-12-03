@@ -103,6 +103,9 @@ async function main() {
     })),
   };
 
+  if (fs.existsSync(ACCOUNTS_PATH)) {
+    fs.chmodSync(ACCOUNTS_PATH, 0o600);
+  }
   fs.writeFileSync(ACCOUNTS_PATH, JSON.stringify(payload, null, 2) + "\n", {
     encoding: "utf8",
     mode: 0o600,
