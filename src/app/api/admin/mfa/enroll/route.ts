@@ -4,8 +4,13 @@ import { verifyCsrfOrigin } from "@/lib/security/csrf";
 import { enforceRateLimit, getClientIp, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-const enrollSchema = z.object({}).strict();
+const enrollSchema = z
+  .object({
+    restart: z.boolean().optional(),
+  })
+  .strict();
 const noStoreHeaders = { "Cache-Control": "no-store" };
+const ENROLLMENT_EXPIRY_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   const csrfError = verifyCsrfOrigin(request);
@@ -21,7 +26,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!enrollSchema.safeParse(body).success) {
+  const parsed = enrollSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid request payload" },
       { status: 400, headers: noStoreHeaders }
@@ -98,11 +104,35 @@ export async function POST(request: Request) {
     );
   }
 
-  for (const factor of factors.all.filter(
+  const unverifiedFactors = factors.all.filter(
     (listedFactor) =>
       listedFactor.factor_type === "totp" &&
       listedFactor.status === "unverified"
-  )) {
+  );
+  const now = Date.now();
+  const activeFactors = unverifiedFactors.filter((factor) => {
+    const createdAt = Date.parse(factor.created_at);
+    return !Number.isFinite(createdAt) || now - createdAt < ENROLLMENT_EXPIRY_MS;
+  });
+
+  if (activeFactors.length > 0 && !parsed.data.restart) {
+    return NextResponse.json(
+      {
+        error: "An MFA setup is already active. Restart it explicitly to replace it.",
+        restartRequired: true,
+      },
+      { status: 409, headers: noStoreHeaders }
+    );
+  }
+
+  const factorsToReplace = parsed.data.restart
+    ? unverifiedFactors
+    : unverifiedFactors.filter((factor) => {
+        const createdAt = Date.parse(factor.created_at);
+        return Number.isFinite(createdAt) && now - createdAt >= ENROLLMENT_EXPIRY_MS;
+      });
+
+  for (const factor of factorsToReplace) {
     const { error: unenrollError } = await supabase.auth.mfa.unenroll({
       factorId: factor.id,
     });

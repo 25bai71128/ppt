@@ -54,6 +54,8 @@ export default function AdminMfaForm({
   const router = useRouter();
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
+  const [restartRequired, setRestartRequired] = useState(false);
+  const [restartRequested, setRestartRequested] = useState(false);
   const [enrollmentPending, setEnrollmentPending] = useState(false);
   const [retryEnrollment, setRetryEnrollment] = useState(0);
   const [code, setCode] = useState("");
@@ -68,16 +70,25 @@ export default function AdminMfaForm({
     async function enroll() {
       setEnrollmentPending(true);
       setEnrollmentError(null);
+      setRestartRequired(false);
       try {
         const response = await fetch("/api/admin/mfa/enroll", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+          body: JSON.stringify({ restart: restartRequested }),
           cache: "no-store",
         });
-        const result: unknown = await response.json();
+        const result: unknown = await response.json().catch(() => null);
 
         if (!response.ok) {
+          if (
+            typeof result === "object" &&
+            result !== null &&
+            "restartRequired" in result &&
+            result.restartRequired === true
+          ) {
+            setRestartRequired(true);
+          }
           throw new Error(
             readErrorMessage(result) ?? "Unable to initialize MFA enrollment."
           );
@@ -87,7 +98,9 @@ export default function AdminMfaForm({
           throw new Error("Unable to initialize MFA enrollment.");
         }
 
-        if (active) setEnrollment(result);
+        if (active) {
+          setEnrollment(result);
+        }
       } catch (enrollError) {
         if (active) {
           setEnrollmentError(
@@ -105,7 +118,7 @@ export default function AdminMfaForm({
     return () => {
       active = false;
     };
-  }, [retryEnrollment, verifiedFactorId]);
+  }, [retryEnrollment, restartRequested, verifiedFactorId]);
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -194,10 +207,13 @@ export default function AdminMfaForm({
         {enrollmentError && !enrollmentPending && !factorId && (
           <button
             type="button"
-            onClick={() => setRetryEnrollment((attempt) => attempt + 1)}
+            onClick={() => {
+              setRestartRequested(restartRequired);
+              setRetryEnrollment((attempt) => attempt + 1);
+            }}
             className="mt-4 w-full rounded-md border border-[var(--border-strong)] px-4 py-2.5 text-sm font-semibold text-[var(--ink-navy)] hover:bg-[var(--bg-page)]"
           >
-            Retry enrollment
+            {restartRequired ? "Restart MFA setup" : "Retry enrollment"}
           </button>
         )}
 
