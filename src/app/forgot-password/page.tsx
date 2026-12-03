@@ -8,6 +8,7 @@ import { AlertBanner } from "@/components/ui/AlertBanner";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,8 @@ export default function ForgotPasswordPage() {
       setError("Network error while sending reset request.");
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaResetKey((current) => current + 1);
     }
   }
 
@@ -86,7 +89,7 @@ export default function ForgotPasswordPage() {
             />
           </div>
 
-          <TurnstileWidget onToken={setCaptchaToken} />
+          <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaResetKey} />
 
           <button
             type="submit"

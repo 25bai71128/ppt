@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import Link from "next/link";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -28,17 +26,18 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      const supabase = createBrowserSupabaseClient();
-      const { error: updateErr } = await supabase.auth.updateUser({ password });
-      if (updateErr) {
-        setError(updateErr.message || "Unable to update password.");
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+        cache: "no-store",
+      });
+      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setError(result.error || "Unable to update password.");
         return;
       }
       setDone(true);
-      setTimeout(() => {
-        router.push("/dashboard");
-        router.refresh();
-      }, 1000);
     } catch {
       setError("Error updating password.");
     } finally {
@@ -63,9 +62,17 @@ export default function ResetPasswordPage() {
         )}
 
         {done ? (
-          <AlertBanner id="reset-success" variant="success" className="mt-4">
-            Password updated. Redirecting to your dashboard...
-          </AlertBanner>
+          <div className="mt-4 space-y-4">
+            <AlertBanner id="reset-success" variant="success">
+              Password updated.
+            </AlertBanner>
+            <Link
+              href="/dashboard"
+              className="inline-flex w-full justify-center rounded-md bg-[var(--indigo)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+            >
+              Continue to dashboard
+            </Link>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>

@@ -27,32 +27,33 @@ export async function POST(request: Request) {
   const emailLower = parsed.data.email.toLowerCase();
 
   const identityHash = createHash("sha256").update(emailLower).digest("hex");
-  const [rlIp, rlIdentity] = await Promise.all([
-    enforceRateLimit(
-      `login:ip:${ip}`,
-      RATE_LIMITS.loginIp.limit,
-      RATE_LIMITS.loginIp.windowSeconds
-    ),
-    enforceRateLimit(
-      `login:identity:${identityHash}`,
-      RATE_LIMITS.login.limit,
-      RATE_LIMITS.login.windowSeconds
-    ),
-  ]);
-  if (!rlIp.allowed || !rlIdentity.allowed) {
-    const retry = Math.max(
-      rlIp.retryAfterSeconds,
-      rlIdentity.retryAfterSeconds
-    );
+  const rlIp = await enforceRateLimit(
+    `login:ip:${ip}`,
+    RATE_LIMITS.loginIp.limit,
+    RATE_LIMITS.loginIp.windowSeconds
+  );
+  if (!rlIp.allowed) {
     return NextResponse.json(
       { error: "Too many sign-in attempts. Please wait 15 minutes and complete CAPTCHA." },
-      { status: 429, headers: { "Retry-After": String(retry) } }
+      { status: 429, headers: { "Retry-After": String(rlIp.retryAfterSeconds) } }
     );
   }
 
   const captcha = await verifyCaptchaToken(parsed.data.captchaToken, ip);
   if (!captcha.ok) {
     return NextResponse.json({ error: captcha.error || "CAPTCHA check failed" }, { status: 400 });
+  }
+
+  const rlIdentity = await enforceRateLimit(
+    `login:identity:${identityHash}`,
+    RATE_LIMITS.login.limit,
+    RATE_LIMITS.login.windowSeconds
+  );
+  if (!rlIdentity.allowed) {
+    return NextResponse.json(
+      { error: "Too many sign-in attempts. Please wait 15 minutes and complete CAPTCHA." },
+      { status: 429, headers: { "Retry-After": String(rlIdentity.retryAfterSeconds) } }
+    );
   }
 
   const supabase = await createServerSupabaseClient();

@@ -55,34 +55,51 @@ export async function getAdminContext(
     const payload = decodeJwtPayload(accessToken);
     const nowSec = Math.floor(Date.now() / 1000);
 
-    // Check max 8h admin session lifetime against sign-in / MFA timestamps
+    // Check max 8h admin session lifetime using authenticated AMR timestamps.
     const amr = Array.isArray(payload?.amr)
-      ? (payload.amr as Array<{ method?: string; timestamp?: number }>)
+      ? payload.amr.filter(
+          (entry): entry is Record<string, unknown> =>
+            typeof entry === "object" && entry !== null
+        )
       : [];
 
     const timestamps = amr
-      .map((entry) => (typeof entry.timestamp === "number" ? entry.timestamp : 0))
-      .filter((t) => t > 0);
+      .map((entry) => entry.timestamp)
+      .filter(
+        (timestamp): timestamp is number =>
+          typeof timestamp === "number" &&
+          Number.isSafeInteger(timestamp) &&
+          timestamp > 0 &&
+          timestamp <= nowSec
+      );
 
-    const latestAuthSec =
-      timestamps.length > 0
-        ? Math.max(...timestamps)
-        : typeof payload?.iat === "number"
-          ? payload.iat
-          : nowSec;
+    const latestMfaSec = amr
+      .filter((entry) => entry.method === "totp")
+      .map((entry) => entry.timestamp)
+      .filter(
+        (timestamp): timestamp is number =>
+          typeof timestamp === "number" &&
+          Number.isSafeInteger(timestamp) &&
+          timestamp > 0 &&
+          timestamp <= nowSec
+      )
+      .reduce((latest, timestamp) => Math.max(latest, timestamp), 0);
 
     const earliestSignInSec =
-      timestamps.length > 0
-        ? Math.min(...timestamps)
-        : typeof payload?.iat === "number"
-          ? payload.iat
-          : nowSec;
+      timestamps.length > 0 ? Math.min(...timestamps) : null;
 
-    if (nowSec - earliestSignInSec > EIGHT_HOURS_SECONDS) {
+    if (
+      earliestSignInSec === null ||
+      nowSec - earliestSignInSec > EIGHT_HOURS_SECONDS
+    ) {
       sessionExpired = true;
     }
 
-    if (aal === "aal2" && nowSec - latestAuthSec <= TEN_MINUTES_SECONDS) {
+    if (
+      aal === "aal2" &&
+      latestMfaSec > 0 &&
+      nowSec - latestMfaSec <= TEN_MINUTES_SECONDS
+    ) {
       recentlyReauthenticated = true;
     }
   }

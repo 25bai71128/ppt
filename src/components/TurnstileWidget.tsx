@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 interface TurnstileWidgetProps {
   onToken: (token: string) => void;
+  resetKey: number;
 }
 
 declare global {
@@ -18,23 +19,24 @@ declare global {
         }
       ) => string;
       remove: (widgetId: string) => void;
+      reset: (widgetId: string) => void;
     };
   }
 }
 
-export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onToken, resetKey }: TurnstileWidgetProps) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
 
-    let widgetId: string | undefined;
     let active = true;
 
     const renderWidget = () => {
       if (!active || !containerRef.current || !window.turnstile) return;
-      widgetId = window.turnstile.render(containerRef.current, {
+      widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         callback: (token) => onToken(token),
         "expired-callback": () => onToken(""),
@@ -64,11 +66,18 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
           'script[src="https://challenges.cloudflare.com/turnstile/v0/api.js"]'
         )
         ?.removeEventListener("load", renderWidget);
-      if (widgetId && window.turnstile) {
-        window.turnstile.remove(widgetId);
+      if (widgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(widgetIdRef.current);
+        widgetIdRef.current = null;
       }
     };
   }, [siteKey, onToken]);
+
+  useEffect(() => {
+    if (resetKey === 0 || !widgetIdRef.current || !window.turnstile) return;
+    onToken("");
+    window.turnstile.reset(widgetIdRef.current);
+  }, [onToken, resetKey]);
 
   if (!siteKey) {
     return null;

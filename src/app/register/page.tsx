@@ -14,6 +14,7 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -60,6 +61,8 @@ function RegisterForm() {
       setError("Network error while creating your account. Please try again.");
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaResetKey((current) => current + 1);
     }
   }
 
@@ -167,7 +170,7 @@ function RegisterForm() {
               />
             </div>
 
-            <TurnstileWidget onToken={setCaptchaToken} />
+            <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaResetKey} />
 
             <p className="text-xs leading-relaxed text-[var(--muted-soft)]">
               By creating an account, you confirm you are 18+ and agree to our{" "}

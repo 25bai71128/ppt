@@ -67,7 +67,10 @@ export async function POST(request: Request) {
     if (
       message.includes("already registered") ||
       message.includes("user_exists") ||
-      message.includes("already been registered")
+      message.includes("already been registered") ||
+      message.includes("email rate limit") ||
+      message.includes("email send rate limit") ||
+      message.includes("cooldown")
     ) {
       return NextResponse.json({
         ok: true,

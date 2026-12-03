@@ -48,19 +48,19 @@ export async function POST(request: Request) {
   const supabase = await createServerSupabaseClient();
   const baseUrl = getAppBaseUrl().replace(/\/$/, "");
   const safeNext = sanitizeNextPath(parsed.data.next);
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email: emailLower,
-    options: {
-      emailRedirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-    },
-  });
-
-  if (error) {
-    return NextResponse.json(
-      { error: "Unable to send the verification email. Please try again later." },
-      { status: 503 }
-    );
+  try {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: emailLower,
+      options: {
+        emailRedirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+      },
+    });
+    if (error) {
+      console.error("[resend-verification] Verification email request failed.");
+    }
+  } catch {
+    console.error("[resend-verification] Verification email request failed.");
   }
 
   return NextResponse.json({

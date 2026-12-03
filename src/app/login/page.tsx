@@ -17,6 +17,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     callbackError ? "Verification link is invalid or expired. Please try again." : null
@@ -51,6 +52,8 @@ function LoginForm() {
       setError("Network error while signing in. Check your connection and try again.");
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaResetKey((current) => current + 1);
     }
   }
 
@@ -109,7 +112,7 @@ function LoginForm() {
             />
           </div>
 
-          <TurnstileWidget onToken={setCaptchaToken} />
+          <TurnstileWidget onToken={setCaptchaToken} resetKey={captchaResetKey} />
 
           <button
             type="submit"

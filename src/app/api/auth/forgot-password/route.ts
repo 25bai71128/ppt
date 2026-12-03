@@ -45,9 +45,16 @@ export async function POST(request: Request) {
 
   const supabase = await createServerSupabaseClient();
   const baseUrl = getAppBaseUrl().replace(/\/$/, "");
-  await supabase.auth.resetPasswordForEmail(emailLower, {
-    redirectTo: `${baseUrl}/auth/callback?next=/reset-password`,
-  });
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(emailLower, {
+      redirectTo: `${baseUrl}/auth/callback?next=/reset-password`,
+    });
+    if (error) {
+      console.error("[forgot-password] Recovery email request failed.");
+    }
+  } catch {
+    console.error("[forgot-password] Recovery email request failed.");
+  }
 
   // Generic response either way (§10)
   return NextResponse.json({
