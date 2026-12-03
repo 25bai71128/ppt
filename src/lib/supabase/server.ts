@@ -22,7 +22,7 @@ export async function createServerSupabaseClient() {
             });
           }
         } catch {
-          // Server Components cannot set cookies; middleware handles token refresh.
+          // Server Components cannot set cookies; Proxy handles token refresh.
         }
       },
     },

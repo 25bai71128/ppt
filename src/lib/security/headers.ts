@@ -3,12 +3,13 @@ import { getPublicEnv } from "@/lib/env";
 export function buildContentSecurityPolicy(nonce: string): string {
   const { supabaseUrl, turnstileSiteKey } = getPublicEnv();
   const supabaseOrigin = new URL(supabaseUrl).origin;
+  const devEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   const turnstileScript = turnstileSiteKey ? " https://challenges.cloudflare.com" : "";
   const turnstileFrame = turnstileSiteKey ? " frame-src https://challenges.cloudflare.com;" : "";
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${turnstileScript}`,
+    `script-src 'self' 'nonce-${nonce}'${devEval}${turnstileScript}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     `connect-src 'self' ${supabaseOrigin}`,
