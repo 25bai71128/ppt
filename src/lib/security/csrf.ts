@@ -1,28 +1,50 @@
 import { NextResponse } from "next/server";
-import { getAppBaseUrl } from "@/lib/env";
+import { getTrustedOrigins } from "@/lib/env";
+
+function forbidden() {
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+}
+
+/** Origin the request was actually sent to, derived from the Host / forwarded headers. */
+function getRequestOrigin(request: Request): string | null {
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host");
+  if (!host) return null;
+  const proto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    new URL(request.url).protocol.replace(":", "");
+  try {
+    return new URL(`${proto}://${host}`).origin;
+  } catch {
+    return null;
+  }
+}
 
 export function verifyCsrfOrigin(request: Request): NextResponse | null {
   const secFetchSite = request.headers.get("sec-fetch-site");
   if (secFetchSite && secFetchSite.toLowerCase() === "cross-site") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbidden();
   }
 
   const originHeader = request.headers.get("origin");
   if (!originHeader) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbidden();
   }
 
-  let expectedOrigin: string;
   let actualOrigin: string;
   try {
-    expectedOrigin = new URL(getAppBaseUrl()).origin;
     actualOrigin = new URL(originHeader).origin;
   } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbidden();
   }
 
-  if (actualOrigin !== expectedOrigin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const trusted = new Set(getTrustedOrigins());
+  const requestOrigin = getRequestOrigin(request);
+  if (requestOrigin) trusted.add(requestOrigin);
+
+  if (!trusted.has(actualOrigin)) {
+    return forbidden();
   }
 
   return null;

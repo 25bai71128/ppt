@@ -13,8 +13,40 @@ export function getPublicEnv() {
   };
 }
 
+/**
+ * Canonical public origin of the app.
+ * Order: explicit APP_BASE_URL, then the URLs Netlify injects automatically
+ * (DEPLOY_PRIME_URL for previews/branch deploys, URL for production),
+ * then localhost for local development.
+ */
 export function getAppBaseUrl(): string {
-  return process.env.APP_BASE_URL || "http://localhost:3000";
+  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
+  const isProduction = process.env.CONTEXT === "production";
+  const netlifyUrl = isProduction
+    ? process.env.URL
+    : process.env.DEPLOY_PRIME_URL || process.env.URL;
+  return netlifyUrl || "http://localhost:3000";
+}
+
+/** Every origin the app is legitimately served from (used for CSRF Origin checks). */
+export function getTrustedOrigins(): string[] {
+  const candidates = [
+    process.env.APP_BASE_URL,
+    process.env.URL,
+    process.env.DEPLOY_PRIME_URL,
+    process.env.DEPLOY_URL,
+    getAppBaseUrl(),
+  ];
+  const origins = new Set<string>();
+  for (const value of candidates) {
+    if (!value) continue;
+    try {
+      origins.add(new URL(value).origin);
+    } catch {
+      // ignore malformed values
+    }
+  }
+  return [...origins];
 }
 
 export function allowUnscannedUploads(): boolean {
