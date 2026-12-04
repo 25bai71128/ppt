@@ -19,8 +19,32 @@ export function getPublicEnv() {
  * (DEPLOY_PRIME_URL for previews/branch deploys, URL for production),
  * then localhost for local development.
  */
+function isLocalhostUrl(value: string): boolean {
+  try {
+    const { hostname } = new URL(value);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * APP_BASE_URL, unless it is a localhost placeholder while the app is deployed
+ * (i.e. Netlify provided a real, non-localhost URL for this deploy).
+ */
+function configuredAppBaseUrl(): string | undefined {
+  const value = process.env.APP_BASE_URL;
+  if (!value) return undefined;
+  const deployedUrl = [process.env.URL, process.env.DEPLOY_PRIME_URL].find(
+    (u) => u && !isLocalhostUrl(u)
+  );
+  if (deployedUrl && isLocalhostUrl(value)) return undefined;
+  return value;
+}
+
 export function getAppBaseUrl(): string {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL;
+  const configured = configuredAppBaseUrl();
+  if (configured) return configured;
   const isProduction = process.env.CONTEXT === "production";
   const netlifyUrl = isProduction
     ? process.env.URL
@@ -31,7 +55,7 @@ export function getAppBaseUrl(): string {
 /** Every origin the app is legitimately served from (used for CSRF Origin checks). */
 export function getTrustedOrigins(): string[] {
   const candidates = [
-    process.env.APP_BASE_URL,
+    configuredAppBaseUrl(),
     process.env.URL,
     process.env.DEPLOY_PRIME_URL,
     process.env.DEPLOY_URL,
