@@ -2,5 +2,7 @@
   # These values are public by design and are expected to appear in the repo/build output:
   # - NEXT_PUBLIC_SUPABASE_ANON_KEY is inlined into the browser bundle by Next.js (protected by RLS).
   # - APP_BASE_URL is a public origin (and its local default appears in docs/examples).
+  # - NEXT_PUBLIC_TURNSTILE_SITE_KEY is Cloudflare Turnstile's public site key, rendered in the browser widget.
+  #   (The Turnstile *secret* key stays scanned.)
   # Real secrets such as CRON_SECRET and SUPABASE_SERVICE_ROLE_KEY remain scanned.
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_ANON_KEY,APP_BASE_URL"
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_ANON_KEY,APP_BASE_URL,NEXT_PUBLIC_TURNSTILE_SITE_KEY"
